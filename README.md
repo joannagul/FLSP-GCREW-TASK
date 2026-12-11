@@ -12,7 +12,5 @@ The goal of this study is to investigate the effects of spatial, temporal, and t
 
 **Instructions to open notebook: dropdown <> Code -> Download ZIP -> place in a destination folder \& unzip**
 
-**Environment: radium\_project.yml**
-
-
+**Open anaconda prompt -> cd file path -> conda env create -f radium\_project.yml -> conda activate radium\_project.yml**
 
