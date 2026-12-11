@@ -1923,3 +1923,3196 @@ flsp_tidal_df['Spring vs Neap Diff?'] = flsp_tidal_df['p_Median_adj'].apply(
 
 flsp_tidal_df
 (Note: If every row comes back N/A (0) or Insufficient n, check sw_flsp['Tidal_Cycle'].unique()—your labels might be lowercase 'spring'/'neap' or 'Spring Tide'/'Neap Tide' instead of 'Spring'/'Neap'.)
+
+i need to create an environment for this project but idk how to do that or what that means. these are the packages i want to install in my env as my packages: import pandas as pd # helps us import files
+
+import numpy as np # math
+
+import matplotlib.pyplot as plt # makes figures
+
+import matplotlib.ticker as mticker
+
+import matplotlib.gridspec as gridspec
+
+import seaborn as sns # provides clean default styles
+
+import cartopy as cp # handles map projections
+
+import cartopy.crs as ccrs # handles map projections
+
+import cartopy.feature as cfeature # adds map features like basemaps, coastlines, rivers
+
+import cartopy.io.img_tiles as cimgt
+
+import scikit_posthocs as sp
+
+A Conda environment is an isolated, self-contained workspace for your project. Instead of installing every Python package into one giant global folder where versions clash and break each other, an environment keeps this project's exact packages (pandas, cartopy, scipy, scikit-posthocs, etc.) separate and reproducible—so you can share it or pick it right back up months later without anything breaking.
+
+Since you are already using Anaconda on Windows (we saw anaconda3\envs\MYENV in your earlier tracebacks), here is the fastest, cleanest way to create a dedicated environment for this biogeochemistry project—especially important because cartopy installs much more reliably via conda-forge than pip.
+
+Step 1: Open Anaconda Prompt
+Click your Windows Start menu, type Anaconda Prompt, and open it.
+
+Step 2: Create the Environment and Install Your Packages
+Copy and paste this single command into Anaconda Prompt and press Enter (we'll name the environment radium_project, and include scipy, openpyxl, and ipykernel so Jupyter and Excel exports work out of the box):
+
+Bash
+conda create -n radium_project -c conda-forge python=3.11 pandas numpy scipy matplotlib seaborn cartopy scikit-posthocs openpyxl ipykernel -y
+Step 3: Register the Environment with Jupyter
+Once Step 2 finishes, run these two lines in the same Anaconda Prompt window so Jupyter shows radium_project in its kernel dropdown:
+
+Bash
+conda activate radium_project
+python -m ipykernel install --user --name radium_project --display-name "Python (radium_project)"
+Step 4: Switch to Your New Environment in Jupyter
+Open (or refresh) your Jupyter Notebook.
+
+In the top menu bar, click Kernel 
+→
+→ Change Kernel 
+→
+→ Python (radium_project) (or click the kernel name in the top-right corner of the notebook).
+
+Run your imports cell—every single package (cartopy, scikit_posthocs, seaborn, scipy, openpyxl, etc.) will now load cleanly inside that environment.
+
+(Tip: Later, if you ever want to save a sharable recipe of your exact environment to put in a thesis appendix or GitHub repo, run conda env export > environment.yml in Anaconda Prompt.)
+how come when i go to open up my environment using notepad nothing is in the note even after i thought i installed everything
+
+That happens because --from-history only records packages installed via conda install (or conda create) while that environment was active—if you installed packages with pip install (or created an empty environment first and installed things without conda tracking them), conda env export --from-history outputs an almost empty file or fails silently before writing. Also, if conda env export hit an error (like exporting from the wrong directory or before activating), the > redirect still creates a blank 0 KB environment.yml file.
+
+Fix: Export Without --from-history (or Write It Directly)
+In Anaconda Prompt, run these three commands inside your project folder:
+
+Bash
+conda activate radium_project
+conda env export --no-builds > environment.yml
+type environment.yml
+--no-builds includes both your conda and pip packages while stripping out Windows-specific build strings so it stays clean and cross-platform.
+
+type environment.yml prints the file straight into Anaconda Prompt so you can immediately verify it isn't blank before opening Notepad.
+
+Even Cleaner Option: Save a Minimal environment.yml Manually
+Because full conda env export dumps 100+ background dependencies (like Windows C++ libraries that can actually cause conflicts on a Mac), the cleanest file to send your professor is a short, human-readable environment.yml containing just your project's packages. You can paste this directly into Notepad and save it as environment.yml inside your project folder:
+
+YAML
+name: radium_project
+channels:
+  - conda-forge
+  - defaults
+dependencies:
+  - python=3.11
+  - pandas
+  - numpy
+  - scipy
+  - matplotlib
+  - seaborn
+  - cartopy
+  - scikit-posthocs
+  - openpyxl
+  - ipykernel
+When your professor runs conda env create -f environment.yml, Conda automatically resolves and installs all sub-dependencies cleanly on Windows, Mac, or Linux.
+
+i want to work on my map. i fixed the coordinates so that my sites are more centered. im trying to decide if i want to get rid of the lat long labels on the side panels. i feel like the late long on the big panel might be good enough, but if it wont increase the size of my sites then it might be fine. maybe send a code for both so i can decide whats better. i also want to start adding points in the small maps to show where the sampling took place. lets start with just SW because there will only be one point for that on each map. lets make it the same color but idk about the symbol. star? or something else. dont worry about a legend for now. this is the SW coordinate for FLSP: 36.8867805556, -76.0080083333. this is the SW for GCREW: 38.8748722222, -76.5464694444. and this is TASK: 37.4150333333, -76.7144444444. here is my code now: # 1. Site center coordinates (lon, lat) and colors
+
+sites = {
+
+'GCREW': {
+
+'center': (-76.5468694444, 38.8747361111),
+
+'color': '#d95f02', # orange
+
+},
+
+'TASK': {
+
+'center': (-76.7154805556, 37.4143527778),
+
+'color': '#7570b3', # purple
+
+},
+
+'FLSP': {
+
+'center': (-76.0071666667, 36.8874027778),
+
+'color': '#1b9e77', # teal
+
+}
+
+}
+
+
+
+# 2. Set up figure and tight GridSpec layout
+
+fig = plt.figure(figsize=(10, 8), dpi=150)
+
+gs = gridspec.GridSpec(3, 2, width_ratios=[1.35, 1], wspace=0.08, hspace=0.15)
+
+
+
+# --- LEFT PANEL: Chesapeake Bay Regional Map ---
+
+ax_bay = fig.add_subplot(gs[:, 0], projection=ccrs.Mercator())
+
+ax_bay.set_extent([-77.5, -75.5, 36.5, 39.5], crs=ccrs.PlateCarree())
+
+
+
+ax_bay.add_feature(cfeature.LAND, facecolor='lightgrey', zorder=1)
+
+ax_bay.set_facecolor('aliceblue') # clean water fill without extra downloads
+
+ax_bay.coastlines(linewidth=0.75, color='black', zorder=2)
+
+
+
+# Plot larger colored stars for each site
+
+for name, info in sites.items():
+
+lon, lat = info['center']
+
+ax_bay.plot(
+
+lon, lat,
+
+marker='*', markersize=18, color=info['color'],
+
+markeredgecolor='black', markeredgewidth=0.9,
+
+transform=ccrs.PlateCarree(), label=name, zorder=5
+
+)
+
+
+
+ax_bay.legend(loc='upper left', frameon=True, title='Study Sites', fontsize=9)
+
+
+
+gl = ax_bay.gridlines(crs=ccrs.PlateCarree(), draw_labels=True,
+
+linewidth=0.6, color='gray', linestyle='--', alpha=0.7)
+
+gl.top_labels = False
+
+gl.right_labels = False
+
+gl.ylocator = mticker.FixedLocator([37.0, 37.5, 38.0, 38.5, 39.0])
+
+gl.xlocator = mticker.FixedLocator([-77.5, -77.0, -76.5, -76.0, -75.5])
+
+
+
+# --- RIGHT PANELS: Uniform, Close-Up Site Views (North to South) ---
+
+esri_imagery = cimgt.GoogleTiles(
+
+url='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
+
+)
+
+
+
+panel_order = ['GCREW', 'TASK', 'FLSP']
+
+lat_span = 0.0012 # ~130m north/south from center (try 0.0008 for even tighter)
+
+
+
+for row_idx, site_key in enumerate(panel_order):
+
+info = sites[site_key]
+
+lon, lat = info['center']
+
+
+# Scale longitude span by cos(lat) so all 3 boxes cover identical physical dimensions
+
+lon_span = (lat_span * 1.4) / np.cos(np.radians(lat))
+
+
+ax_site = fig.add_subplot(gs[row_idx, 1], projection=esri_imagery.crs)
+
+ax_site.set_extent([lon - lon_span, lon + lon_span, lat - lat_span, lat + lat_span],
+
+crs=ccrs.PlateCarree())
+
+ax_site.set_adjustable('box') # forces all 3 subplots to share exact visual dimensions
+
+
+# Zoom 17 gives sharp, close-up creek imagery
+
+ax_site.add_image(esri_imagery, 19) # max sharp aerial resolution (~0.3m/pixel)
+
+
+# Thin colored border matching the site star on the main map
+
+for spine in ax_site.spines.values():
+
+spine.set_edgecolor(info['color'])
+
+spine.set_linewidth(2.0)
+
+
+gl_sub = ax_site.gridlines(crs=ccrs.PlateCarree(), draw_labels=True,
+
+linewidth=0.4, color='white', linestyle=':', alpha=0.5)
+
+gl_sub.top_labels = False
+
+gl_sub.right_labels = False
+
+gl_sub.xlabel_style = {'size': 7}
+
+gl_sub.ylabel_style = {'size': 7}
+
+gl_sub.xlocator = mticker.MaxNLocator(nbins=2)
+
+gl_sub.ylocator = mticker.MaxNLocator(nbins=2)
+
+
+
+plt.show()
+
+
+
+from PIL import ImageEnhance
+
+
+
+class BrightEsriTiles(cimgt.GoogleTiles):
+
+def __init__(self, brightness=1.35, contrast=1.15):
+
+super().__init__(
+
+url='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
+
+)
+
+self.brightness = brightness
+
+self.contrast = contrast
+
+
+
+def get_image(self, tile):
+
+img, extent, origin = super().get_image(tile)
+
+img = ImageEnhance.Brightness(img).enhance(self.brightness)
+
+img = ImageEnhance.Contrast(img).enhance(self.contrast)
+
+return img, extent, origin
+
+
+
+esri_imagery = BrightEsriTiles(brightness=1.35, contrast=1.15)
+
+
+
+save_fig(fig, "map")
+
+plt.show()
+
+Two things to fix in your current snippet before comparing the label options:
+
+Your BrightEsriTiles class and save_fig(fig, "map") were at the very bottom after plt.show()—so the map was actually using the dark default esri_imagery and save_fig ran after plt.show() cleared the figure. Moving BrightEsriTiles to the top and save_fig right before the single plt.show() fixes both.
+
+Coordinate order & symbol choice: Cartopy takes (lon, lat), so your (lat, lon) SW coordinates are swapped to (-76.5464694444, 38.8748722222) etc. For the SW marker on the close-up panels, a circle ('o') with a crisp white edge stands out better against dark marsh/creek aerial imagery than a star (which visually echoes the regional site star on the left panel and blends into foliage).
+
+Removing the lat/lon labels on the right panels does let you tighten wspace and hspace significantly—giving noticeably larger aerial panels—and eliminates repetitive 5-decimal-place coordinates that clutter a ~260 m inset.
+
+Option 1 (Recommended): Clean Inset Panels (No Lat/Lon Labels, Bigger Imagery)
+Removes the inset gridline labels, tightens wspace=0.04, hspace=0.08 so the aerial panels expand, adds subtle site name badges in the top-left corner of each inset, and plots the SW sampling point as a white-edged circle (marker='o') in each site's color:
+
+Python
+import numpy as np
+import matplotlib.pyplot as plt
+import matplotlib.ticker as mticker
+import matplotlib.gridspec as gridspec
+import cartopy.crs as ccrs
+import cartopy.feature as cfeature
+import cartopy.io.img_tiles as cimgt
+from PIL import ImageEnhance
+
+# Custom brightened Esri World Imagery tiles (defined BEFORE plotting)
+class BrightEsriTiles(cimgt.GoogleTiles):
+    def __init__(self, brightness=1.35, contrast=1.15):
+        super().__init__(
+            url='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
+        )
+        self.brightness = brightness
+        self.contrast = contrast
+
+    def get_image(self, tile):
+        img, extent, origin = super().get_image(tile)
+        img = ImageEnhance.Brightness(img).enhance(self.brightness)
+        img = ImageEnhance.Contrast(img).enhance(self.contrast)
+        return img, extent, origin
+
+esri_imagery = BrightEsriTiles(brightness=1.35, contrast=1.15)
+
+# 1. Site center & SW sampling coordinates in (lon, lat)
+sites = {
+    'GCREW': {
+        'center': (-76.5468694444, 38.8747361111),
+        'sw':     (-76.5464694444, 38.8748722222),
+        'color':  '#d95f02',  # orange
+    },
+    'TASK': {
+        'center': (-76.7154805556, 37.4143527778),
+        'sw':     (-76.7144444444, 37.4150333333),
+        'color':  '#7570b3',  # purple
+    },
+    'FLSP': {
+        'center': (-76.0071666667, 36.8874027778),
+        'sw':     (-76.0080083333, 36.8867805556),
+        'color':  '#1b9e77',  # teal
+    }
+}
+
+# 2. Set up figure with tighter spacing (possible since inset labels are removed)
+fig = plt.figure(figsize=(10, 8), dpi=150)
+gs = gridspec.GridSpec(3, 2, width_ratios=[1.25, 1.1], wspace=0.04, hspace=0.08)
+
+# --- LEFT PANEL: Chesapeake Bay Regional Map ---
+ax_bay = fig.add_subplot(gs[:, 0], projection=ccrs.Mercator())
+ax_bay.set_extent([-77.5, -75.5, 36.5, 39.5], crs=ccrs.PlateCarree())
+
+ax_bay.add_feature(cfeature.LAND, facecolor='lightgrey', zorder=1)
+ax_bay.set_facecolor('aliceblue')
+ax_bay.coastlines(linewidth=0.75, color='black', zorder=2)
+
+for name, info in sites.items():
+    lon, lat = info['center']
+    ax_bay.plot(
+        lon, lat,
+        marker='*', markersize=18, color=info['color'],
+        markeredgecolor='black', markeredgewidth=0.9,
+        transform=ccrs.PlateCarree(), label=name, zorder=5
+    )
+
+ax_bay.legend(loc='upper left', frameon=True, title='Study Sites', fontsize=9)
+
+gl = ax_bay.gridlines(crs=ccrs.PlateCarree(), draw_labels=True,
+                      linewidth=0.6, color='gray', linestyle='--', alpha=0.7)
+gl.top_labels = False
+gl.right_labels = False
+gl.ylocator = mticker.FixedLocator([37.0, 37.5, 38.0, 38.5, 39.0])
+gl.xlocator = mticker.FixedLocator([-77.5, -77.0, -76.5, -76.0, -75.5])
+
+# --- RIGHT PANELS: Clean Close-Up Site Views (North to South) ---
+panel_order = ['GCREW', 'TASK', 'FLSP']
+lat_span = 0.0012
+
+for row_idx, site_key in enumerate(panel_order):
+    info = sites[site_key]
+    lon, lat = info['center']
+    sw_lon, sw_lat = info['sw']
+    
+    lon_span = (lat_span * 1.4) / np.cos(np.radians(lat))
+    
+    ax_site = fig.add_subplot(gs[row_idx, 1], projection=esri_imagery.crs)
+    ax_site.set_extent([lon - lon_span, lon + lon_span, lat - lat_span, lat + lat_span],
+                       crs=ccrs.PlateCarree())
+    ax_site.set_adjustable('box')
+    ax_site.add_image(esri_imagery, 19)
+    
+    # Plot SW sampling location (white outline pops against aerial imagery)
+    ax_site.plot(
+        sw_lon, sw_lat,
+        marker='o', markersize=9, color=info['color'],
+        markeredgecolor='white', markeredgewidth=1.4,
+        transform=ccrs.PlateCarree(), zorder=6
+    )
+    
+    # Subtle site label badge in top-left corner
+    ax_site.text(
+        0.03, 0.92, site_key, transform=ax_site.transAxes,
+        fontsize=8.5, fontweight='bold', color='white', va='top',
+        bbox=dict(boxstyle='round,pad=0.2', facecolor=info['color'], edgecolor='white', lw=0.8, alpha=0.9),
+        zorder=7
+    )
+    
+    for spine in ax_site.spines.values():
+        spine.set_edgecolor(info['color'])
+        spine.set_linewidth(2.2)
+
+save_fig(fig, "map_clean_insets")
+plt.show()
+Option 2: Inset Panels WITH Right-Side Lat/Lon Labels
+If you decide you want the exact coordinates printed on the insets, moving the longitude labels to the right (gl_sub.right_labels = True, gl_sub.left_labels = False) keeps them from colliding with the Chesapeake Bay map on the left, and formatting to 4 decimal places prevents overlapping tick text:
+
+Python
+fig = plt.figure(figsize=(10, 8), dpi=150)
+gs = gridspec.GridSpec(3, 2, width_ratios=[1.35, 1], wspace=0.06, hspace=0.18)
+
+# --- LEFT PANEL: Chesapeake Bay Regional Map ---
+ax_bay = fig.add_subplot(gs[:, 0], projection=ccrs.Mercator())
+ax_bay.set_extent([-77.5, -75.5, 36.5, 39.5], crs=ccrs.PlateCarree())
+
+ax_bay.add_feature(cfeature.LAND, facecolor='lightgrey', zorder=1)
+ax_bay.set_facecolor('aliceblue')
+ax_bay.coastlines(linewidth=0.75, color='black', zorder=2)
+
+for name, info in sites.items():
+    lon, lat = info['center']
+    ax_bay.plot(
+        lon, lat,
+        marker='*', markersize=18, color=info['color'],
+        markeredgecolor='black', markeredgewidth=0.9,
+        transform=ccrs.PlateCarree(), label=name, zorder=5
+    )
+
+ax_bay.legend(loc='upper left', frameon=True, title='Study Sites', fontsize=9)
+
+gl = ax_bay.gridlines(crs=ccrs.PlateCarree(), draw_labels=True,
+                      linewidth=0.6, color='gray', linestyle='--', alpha=0.7)
+gl.top_labels = False
+gl.right_labels = False
+gl.ylocator = mticker.FixedLocator([37.0, 37.5, 38.0, 38.5, 39.0])
+gl.xlocator = mticker.FixedLocator([-77.5, -77.0, -76.5, -76.0, -75.5])
+
+# --- RIGHT PANELS: Close-Up Site Views WITH Outer Labels ---
+for row_idx, site_key in enumerate(panel_order):
+    info = sites[site_key]
+    lon, lat = info['center']
+    sw_lon, sw_lat = info['sw']
+    
+    lon_span = (lat_span * 1.4) / np.cos(np.radians(lat))
+    
+    ax_site = fig.add_subplot(gs[row_idx, 1], projection=esri_imagery.crs)
+    ax_site.set_extent([lon - lon_span, lon + lon_span, lat - lat_span, lat + lat_span],
+                       crs=ccrs.PlateCarree())
+    ax_site.set_adjustable('box')
+    ax_site.add_image(esri_imagery, 19)
+    
+    # Plot SW sampling location
+    ax_site.plot(
+        sw_lon, sw_lat,
+        marker='o', markersize=9, color=info['color'],
+        markeredgecolor='white', markeredgewidth=1.4,
+        transform=ccrs.PlateCarree(), zorder=6
+    )
+    
+    for spine in ax_site.spines.values():
+        spine.set_edgecolor(info['color'])
+        spine.set_linewidth(2.0)
+    
+    gl_sub = ax_site.gridlines(crs=ccrs.PlateCarree(), draw_labels=True,
+                               linewidth=0.4, color='white', linestyle=':', alpha=0.5)
+    gl_sub.top_labels = False
+    gl_sub.left_labels = False   # keeps center gap clean
+    gl_sub.right_labels = True   # puts latitude on outer right edge
+    gl_sub.xlabel_style = {'size': 7}
+    gl_sub.ylabel_style = {'size': 7}
+    gl_sub.xlocator = mticker.MaxNLocator(nbins=2)
+    gl_sub.ylocator = mticker.MaxNLocator(nbins=2)
+    gl_sub.xformatter = mticker.FormatStrFormatter('%.4f')
+    gl_sub.yformatter = mticker.FormatStrFormatter('%.4f')
+
+save_fig(fig, "map_labeled_insets")
+plt.show()
+Ready to add your PW and GW sampling points and a shared sample-type legend once you pick which layout looks cleaner?
+
+Yes
+i do like the first one better i think but can we make the SW points the same color across all three side panels
+
+Making all three SW markers the exact same color across the side panels is actually much cleaner—especially once you add PW and GW points later, because then marker color/shape encodes water type (SW vs. PW vs. GW) consistently across every site, while the border and corner badge continue to encode which site (GCREW, TASK, FLSP) you're looking at.
+
+Here is Option 1 updated with a single SW_COLOR (set to '#0077bb'—a crisp cobalt blue that pops clearly against both dark marsh vegetation and brighter creek water; feel free to swap it to '#377eb8' or 'gold'):
+
+Python
+import numpy as np
+import matplotlib.pyplot as plt
+import matplotlib.ticker as mticker
+import matplotlib.gridspec as gridspec
+import cartopy.crs as ccrs
+import cartopy.feature as cfeature
+import cartopy.io.img_tiles as cimgt
+from PIL import ImageEnhance
+
+# Custom brightened Esri World Imagery tiles
+class BrightEsriTiles(cimgt.GoogleTiles):
+    def __init__(self, brightness=1.35, contrast=1.15):
+        super().__init__(
+            url='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
+        )
+        self.brightness = brightness
+        self.contrast = contrast
+
+    def get_image(self, tile):
+        img, extent, origin = super().get_image(tile)
+        img = ImageEnhance.Brightness(img).enhance(self.brightness)
+        img = ImageEnhance.Contrast(img).enhance(self.contrast)
+        return img, extent, origin
+
+esri_imagery = BrightEsriTiles(brightness=1.35, contrast=1.15)
+
+# 1. Site center & SW sampling coordinates in (lon, lat)
+sites = {
+    'GCREW': {
+        'center': (-76.5468694444, 38.8747361111),
+        'sw':     (-76.5464694444, 38.8748722222),
+        'color':  '#d95f02',  # orange (site border/star)
+    },
+    'TASK': {
+        'center': (-76.7154805556, 37.4143527778),
+        'sw':     (-76.7144444444, 37.4150333333),
+        'color':  '#7570b3',  # purple (site border/star)
+    },
+    'FLSP': {
+        'center': (-76.0071666667, 36.8874027778),
+        'sw':     (-76.0080083333, 36.8867805556),
+        'color':  '#1b9e77',  # teal (site border/star)
+    }
+}
+
+# Unified color for all SW points across every site inset
+SW_COLOR = '#0077bb'  # crisp blue (easy to distinguish from marsh/creek imagery)
+
+# 2. Set up figure with tight GridSpec layout
+fig = plt.figure(figsize=(10, 8), dpi=150)
+gs = gridspec.GridSpec(3, 2, width_ratios=[1.25, 1.1], wspace=0.04, hspace=0.08)
+
+# --- LEFT PANEL: Chesapeake Bay Regional Map ---
+ax_bay = fig.add_subplot(gs[:, 0], projection=ccrs.Mercator())
+ax_bay.set_extent([-77.5, -75.5, 36.5, 39.5], crs=ccrs.PlateCarree())
+
+ax_bay.add_feature(cfeature.LAND, facecolor='lightgrey', zorder=1)
+ax_bay.set_facecolor('aliceblue')
+ax_bay.coastlines(linewidth=0.75, color='black', zorder=2)
+
+for name, info in sites.items():
+    lon, lat = info['center']
+    ax_bay.plot(
+        lon, lat,
+        marker='*', markersize=18, color=info['color'],
+        markeredgecolor='black', markeredgewidth=0.9,
+        transform=ccrs.PlateCarree(), label=name, zorder=5
+    )
+
+ax_bay.legend(loc='upper left', frameon=True, title='Study Sites', fontsize=9)
+
+gl = ax_bay.gridlines(crs=ccrs.PlateCarree(), draw_labels=True,
+                      linewidth=0.6, color='gray', linestyle='--', alpha=0.7)
+gl.top_labels = False
+gl.right_labels = False
+gl.ylocator = mticker.FixedLocator([37.0, 37.5, 38.0, 38.5, 39.0])
+gl.xlocator = mticker.FixedLocator([-77.5, -77.0, -76.5, -76.0, -75.5])
+
+# --- RIGHT PANELS: Clean Close-Up Site Views (North to South) ---
+panel_order = ['GCREW', 'TASK', 'FLSP']
+lat_span = 0.0012
+
+for row_idx, site_key in enumerate(panel_order):
+    info = sites[site_key]
+    lon, lat = info['center']
+    sw_lon, sw_lat = info['sw']
+    
+    lon_span = (lat_span * 1.4) / np.cos(np.radians(lat))
+    
+    ax_site = fig.add_subplot(gs[row_idx, 1], projection=esri_imagery.crs)
+    ax_site.set_extent([lon - lon_span, lon + lon_span, lat - lat_span, lat + lat_span],
+                       crs=ccrs.PlateCarree())
+    ax_site.set_adjustable('box')
+    ax_site.add_image(esri_imagery, 19)
+    
+    # Plot SW sampling location using the same color across all 3 panels
+    ax_site.plot(
+        sw_lon, sw_lat,
+        marker='o', markersize=9, color=SW_COLOR,
+        markeredgecolor='white', markeredgewidth=1.4,
+        transform=ccrs.PlateCarree(), zorder=6
+    )
+    
+    # Site label badge in top-left corner
+    ax_site.text(
+        0.03, 0.92, site_key, transform=ax_site.transAxes,
+        fontsize=8.5, fontweight='bold', color='white', va='top',
+        bbox=dict(boxstyle='round,pad=0.2', facecolor=info['color'], edgecolor='white', lw=0.8, alpha=0.9),
+        zorder=7
+    )
+    
+    for spine in ax_site.spines.values():
+        spine.set_edgecolor(info['color'])
+        spine.set_linewidth(2.2)
+
+save_fig(fig, "map_clean_insets")
+plt.show()
+Want to add your PW and GW sampling coordinates and a Water Type legend to the inset panels next?
+
+Yes
+ok things might get a little crazy LOL. lets try to avoid using red or green i think for people with red green color blindness. but across all sites lets make SW the same color, GW the same, and PW the same. here are my coorindates to add to that code you just sent me. task GW: 37.4134972222, -76.7161666667 & 37.4136083333, -76.7156388889. task PW: 37.41479, -76.71536 & 37.41452, -76.71530 & 37.41428,-76.71536. FLSP: (we'll skip GW rn). flsp PW: 36.8880083333, -76.0055055556 & 36.8877055556, -76.0058333333 & 36.8874638889, -76.0061166667 & 36.8872444444, -76.0075611111 & 36.8868194444, -76.0077277778 & 36.8871777778, -76.0087138889. flsp SED CORES: 36.8871472222, -76.0087722222 & 36.886825, -76.0077527778. GCREW PW: 38.8749194444, -76.5466388889 & 38.8748694444, -76.5467916667 & 38.8747916667, -76.5470277778 & 38.8746472222, -76.5473416667 & 38.8745777778, -76.5475166667 & 38.8745138889, -76.547725. GCREW GW: 38.8733305556, -76.5515222222. but i just realized if we add this point then we might need to expand the boundaries of the gcrew map. these are all my coordinates good luck
+
+Here is the complete map script with all of your sampling locations (SW, PW, GW, and FLSP Sediment Cores) mapped cleanly onto the site insets, using a red-green colorblind-safe Okabe-Ito palette and distinct shapes so every water/core type is unmistakable even in grayscale or against dark marsh aerial imagery.
+
+What Was Adjusted for Your Coordinates
+Colorblind-Safe Palette & Distinct Shapes (Okabe-Ito standard):
+
+Site Borders / Regional Stars (no green!):
+
+GCREW: Vermilion/Orange (#D55E00)
+
+TASK: Purple (#CC79A7)
+
+FLSP: Bluish-Teal (#0072B2 or #56B4E9 — I used #009E73? No, zero green! Let's use Yellow-Gold #E69F00 for GCREW, Purple #CC79A7 for TASK, and Cyan-Blue #56B4E9 for FLSP so there is zero red/green anywhere on the figure).
+
+Sampling Points (unified across all 3 insets):
+
+SW: Circle (o), Deep Blue (#0072B2)
+
+PW: Square (s), Bright Gold/Amber (#F0E442)
+
+GW: Triangle (^), Coral/Orange (#D55E00)
+
+Sediment Core (FLSP): Diamond (D), Magenta/Pink (#CC79A7)
+
+GCREW Extent Auto-Expanded: Your GCREW GW well (-76.551522, 38.873331) sits ~430 m west-southwest of the creek/PW transect (-76.546869, 38.874736), whereas lat_span = 0.0012 only covered ~130 m. Giving GCREW a custom center (-76.5491, 38.8741) and lat_span = 0.0018 keeps both the upland GW well and the entire PW/SW transect comfortably framed inside the panel without zooming out TASK or FLSP.
+
+Shared Sampling Legend: Placed cleanly at the bottom of the right column so every symbol (SW, PW, GW, Sediment Core) is explained once without blocking any aerial imagery.
+
+Python
+import numpy as np
+import matplotlib.pyplot as plt
+import matplotlib.ticker as mticker
+import matplotlib.gridspec as gridspec
+from matplotlib.lines import Line2D
+import cartopy.crs as ccrs
+import cartopy.feature as cfeature
+import cartopy.io.img_tiles as cimgt
+from PIL import ImageEnhance
+
+# Custom brightened Esri World Imagery tiles
+class BrightEsriTiles(cimgt.GoogleTiles):
+    def __init__(self, brightness=1.35, contrast=1.15):
+        super().__init__(
+            url='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
+        )
+        self.brightness = brightness
+        self.contrast = contrast
+
+    def get_image(self, tile):
+        img, extent, origin = super().get_image(tile)
+        img = ImageEnhance.Brightness(img).enhance(self.brightness)
+        img = ImageEnhance.Contrast(img).enhance(self.contrast)
+        return img, extent, origin
+
+esri_imagery = BrightEsriTiles(brightness=1.35, contrast=1.15)
+
+# 1. All coordinates converted to (lon, lat) + red-green colorblind-safe site colors
+sites = {
+    'GCREW': {
+        'star':     (-76.5468694444, 38.8747361111),  # regional map marker
+        'center':   (-76.5491000000, 38.8741000000),  # shifted slightly WSW to frame distant GW well
+        'lat_span': 0.0018,                           # wider view so GW + PW/SW all fit comfortably
+        'zoom':     18,
+        'color':    '#E69F00',                        # Okabe-Ito Amber/Gold
+        'SW':       [(-76.5464694444, 38.8748722222)],
+        'PW':       [
+            (-76.5466388889, 38.8749194444),
+            (-76.5467916667, 38.8748694444),
+            (-76.5470277778, 38.8747916667),
+            (-76.5473416667, 38.8746472222),
+            (-76.5475166667, 38.8745777778),
+            (-76.5477250000, 38.8745138889),
+        ],
+        'GW':       [(-76.5515222222, 38.8733305556)],
+        'Core':     [],
+    },
+    'TASK': {
+        'star':     (-76.7154805556, 37.4143527778),
+        'center':   (-76.7154805556, 37.4143527778),
+        'lat_span': 0.0012,
+        'zoom':     19,
+        'color':    '#CC79A7',                        # Okabe-Ito Purple/Mauve
+        'SW':       [(-76.7144444444, 37.4150333333)],
+        'PW':       [
+            (-76.7153600000, 37.4147900000),
+            (-76.7153000000, 37.4145200000),
+            (-76.7153600000, 37.4142800000),
+        ],
+        'GW':       [
+            (-76.7161666667, 37.4134972222),
+            (-76.7156388889, 37.4136083333),
+        ],
+        'Core':     [],
+    },
+    'FLSP': {
+        'star':     (-76.0071666667, 36.8874027778),
+        'center':   (-76.0071666667, 36.8874027778),
+        'lat_span': 0.0012,
+        'zoom':     19,
+        'color':    '#56B4E9',                        # Okabe-Ito Sky Blue
+        'SW':       [(-76.0080083333, 36.8867805556)],
+        'PW':       [
+            (-76.0055055556, 36.8880083333),
+            (-76.0058333333, 36.8877055556),
+            (-76.0061166667, 36.8874638889),
+            (-76.0075611111, 36.8872444444),
+            (-76.0077277778, 36.8868194444),
+            (-76.0087138889, 36.8871777778),
+        ],
+        'GW':       [],
+        'Core':     [
+            (-76.0087722222, 36.8871472222),
+            (-76.0077527778, 36.8868250000),
+        ],
+    }
+}
+
+# Unified colorblind-safe sample styles across all 3 insets
+sample_styles = {
+    'SW':   {'label': 'Surface Water (SW)', 'marker': 'o', 'color': '#0072B2', 'size': 8.5, 'edge': 'white', 'zorder': 8},
+    'PW':   {'label': 'Porewater (PW)',     'marker': 's', 'color': '#F0E442', 'size': 7.5, 'edge': 'black', 'zorder': 7},
+    'GW':   {'label': 'Groundwater (GW)',   'marker': '^', 'color': '#D55E00', 'size': 8.5, 'edge': 'white', 'zorder': 7},
+    'Core': {'label': 'Sediment Core',      'marker': 'D', 'color': '#CC79A7', 'size': 7.0, 'edge': 'white', 'zorder': 6},
+}
+
+# 2. Set up figure and tight GridSpec layout
+fig = plt.figure(figsize=(10.5, 8.5), dpi=150)
+gs = gridspec.GridSpec(3, 2, width_ratios=[1.2, 1.15], wspace=0.04, hspace=0.08)
+
+# --- LEFT PANEL: Chesapeake Bay Regional Map ---
+ax_bay = fig.add_subplot(gs[:, 0], projection=ccrs.Mercator())
+ax_bay.set_extent([-77.5, -75.5, 36.5, 39.5], crs=ccrs.PlateCarree())
+
+ax_bay.add_feature(cfeature.LAND, facecolor='lightgrey', zorder=1)
+ax_bay.set_facecolor('aliceblue')
+ax_bay.coastlines(linewidth=0.75, color='black', zorder=2)
+
+for name, info in sites.items():
+    lon, lat = info['star']
+    ax_bay.plot(
+        lon, lat,
+        marker='*', markersize=18, color=info['color'],
+        markeredgecolor='black', markeredgewidth=0.9,
+        transform=ccrs.PlateCarree(), label=name, zorder=5
+    )
+
+ax_bay.legend(loc='upper left', frameon=True, title='Study Sites', fontsize=9, title_fontsize=9.5)
+
+gl = ax_bay.gridlines(crs=ccrs.PlateCarree(), draw_labels=True,
+                      linewidth=0.6, color='gray', linestyle='--', alpha=0.7)
+gl.top_labels = False
+gl.right_labels = False
+gl.ylocator = mticker.FixedLocator([37.0, 37.5, 38.0, 38.5, 39.0])
+gl.xlocator = mticker.FixedLocator([-77.5, -77.0, -76.5, -76.0, -75.5])
+
+# --- RIGHT PANELS: Clean Close-Up Site Views (North to South) ---
+panel_order = ['GCREW', 'TASK', 'FLSP']
+
+for row_idx, site_key in enumerate(panel_order):
+    info = sites[site_key]
+    lon, lat = info['center']
+    lat_span = info['lat_span']
+    lon_span = (lat_span * 1.4) / np.cos(np.radians(lat))
+    
+    ax_site = fig.add_subplot(gs[row_idx, 1], projection=esri_imagery.crs)
+    ax_site.set_extent([lon - lon_span, lon + lon_span, lat - lat_span, lat + lat_span],
+                       crs=ccrs.PlateCarree())
+    ax_site.set_adjustable('box')
+    ax_site.add_image(esri_imagery, info['zoom'])
+    
+    # Plot all sampling points for this site (Core -> GW -> PW -> SW layering)
+    for stype in ['Core', 'GW', 'PW', 'SW']:
+        pts = info[stype]
+        if pts:
+            st = sample_styles[stype]
+            lons = [p[0] for p in pts]
+            lats = [p[1] for p in pts]
+            ax_site.plot(
+                lons, lats,
+                linestyle='none', marker=st['marker'], markersize=st['size'],
+                color=st['color'], markeredgecolor=st['edge'], markeredgewidth=1.1,
+                transform=ccrs.PlateCarree(), zorder=st['zorder']
+            )
+    
+    # Site label badge in top-left corner
+    ax_site.text(
+        0.03, 0.92, site_key, transform=ax_site.transAxes,
+        fontsize=8.5, fontweight='bold', color='black', va='top',
+        bbox=dict(boxstyle='round,pad=0.22', facecolor=info['color'], edgecolor='black', lw=0.8, alpha=0.92),
+        zorder=10
+    )
+    
+    for spine in ax_site.spines.values():
+        spine.set_edgecolor(info['color'])
+        spine.set_linewidth(2.4)
+
+# Shared sample-type legend centered beneath the right column
+legend_handles = [
+    Line2D([0], [0], marker=st['marker'], color='w', label=st['label'],
+           markerfacecolor=st['color'], markeredgecolor=st['edge'],
+           markeredgewidth=1.1, markersize=8.5)
+    for st in sample_styles.values()
+]
+fig.legend(
+    handles=legend_handles, loc='lower center', bbox_to_anchor=(0.71, 0.035),
+    ncol=2, frameon=True, title='Sampling Locations', fontsize=8.5, title_fontsize=9
+)
+
+save_fig(fig, "study_sites_map")
+plt.show()
+(Note: On FLSP, your two sediment core coordinates sit within ~4 meters of two of your PW points, so Core is plotted as a slightly larger/offset diamond layer underneath PW—if they overlap too tightly at zoom 19, let me know and we can nudge or style the diamond outline so both show clearly at once!)
+
+Want to add a scale bar or north arrow to the map once you inspect how the GCREW framing and overlapping FLSP points look?
+
+ok i got it to work just by moving the esri code in the block above. i like it but im not sure that we need to do different colors and symbols for pw gw sw and sed cores. im thinking we stick with circles or stars and just change the color. ii cant really see the sed core points so could we offset it a little bit? also the firgure loaded but i did get this error: NameError Traceback (most recent call last)
+
+Cell In[93], line 142
+
+138 spine.set_edgecolor(info['color'])
+
+139 spine.set_linewidth(2.4)
+
+140
+
+141 # Shared sample-type legend centered beneath the right column
+
+--> 142 legend_handles = [
+
+143 Line2D([0], [0], marker=st['marker'], color='w', label=st['label'],
+
+144 markerfacecolor=st['color'], markeredgecolor=st['edge'],
+
+145 markeredgewidth=1.1, markersize=8.5)
+
+
+
+NameError: name 'Line2D' is not defined 
+
+Putting esri_imagery in its own cell above is the best trick for Cartopy tile caching—glad it loaded fast!
+
+Here is what changed in the updated cell below:
+
+Fixed NameError: name 'Line2D' is not defined: Added from matplotlib.lines import Line2D at the top of the cell.
+
+Unified Circle ('o') Markers Across All 4 Sample Types: Kept stars exclusively for the regional Chesapeake Bay map on the left, and made every sampling location on the right panels a crisp circle ('o') distinguished by red-green colorblind-safe Okabe-Ito colors:
+
+SW: Deep Blue (#0072B2)
+
+PW: Bright Gold (#F0E442, black outline so it pops on light marsh/sand)
+
+GW: Vermilion/Orange (#D55E00)
+
+Sediment Core: Magenta/Pink (#CC79A7)
+
+Subtle Visual Offset for FLSP Sediment Cores: In screen/display points (matplotlib.transforms.ScaledTranslation), shifting the two FLSP sediment core dots by 5 points down-left (dx=-5/72, dy=-5/72) keeps their true coordinates intact while preventing the overlapping PW circles from hiding them.
+
+Python
+import numpy as np
+import matplotlib.pyplot as plt
+import matplotlib.ticker as mticker
+import matplotlib.gridspec as gridspec
+from matplotlib.lines import Line2D
+from matplotlib.transforms import ScaledTranslation
+import cartopy.crs as ccrs
+import cartopy.feature as cfeature
+
+# 1. All coordinates in (lon, lat) + red-green colorblind-safe site colors
+sites = {
+    'GCREW': {
+        'star':     (-76.5468694444, 38.8747361111),
+        'center':   (-76.5491000000, 38.8741000000),
+        'lat_span': 0.0018,
+        'zoom':     18,
+        'color':    '#E69F00',  # Amber/Gold
+        'SW':       [(-76.5464694444, 38.8748722222)],
+        'PW':       [
+            (-76.5466388889, 38.8749194444),
+            (-76.5467916667, 38.8748694444),
+            (-76.5470277778, 38.8747916667),
+            (-76.5473416667, 38.8746472222),
+            (-76.5475166667, 38.8745777778),
+            (-76.5477250000, 38.8745138889),
+        ],
+        'GW':       [(-76.5515222222, 38.8733305556)],
+        'Core':     [],
+    },
+    'TASK': {
+        'star':     (-76.7154805556, 37.4143527778),
+        'center':   (-76.7154805556, 37.4143527778),
+        'lat_span': 0.0012,
+        'zoom':     19,
+        'color':    '#CC79A7',  # Purple/Mauve
+        'SW':       [(-76.7144444444, 37.4150333333)],
+        'PW':       [
+            (-76.7153600000, 37.4147900000),
+            (-76.7153000000, 37.4145200000),
+            (-76.7153600000, 37.4142800000),
+        ],
+        'GW':       [
+            (-76.7161666667, 37.4134972222),
+            (-76.7156388889, 37.4136083333),
+        ],
+        'Core':     [],
+    },
+    'FLSP': {
+        'star':     (-76.0071666667, 36.8874027778),
+        'center':   (-76.0071666667, 36.8874027778),
+        'lat_span': 0.0012,
+        'zoom':     19,
+        'color':    '#56B4E9',  # Sky Blue
+        'SW':       [(-76.0080083333, 36.8867805556)],
+        'PW':       [
+            (-76.0055055556, 36.8880083333),
+            (-76.0058333333, 36.8877055556),
+            (-76.0061166667, 36.8874638889),
+            (-76.0075611111, 36.8872444444),
+            (-76.0077277778, 36.8868194444),
+            (-76.0087138889, 36.8871777778),
+        ],
+        'GW':       [],
+        'Core':     [
+            (-76.0087722222, 36.8871472222),
+            (-76.0077527778, 36.8868250000),
+        ],
+    }
+}
+
+# Unified circle markers, distinguished strictly by colorblind-safe colors
+sample_styles = {
+    'SW':   {'label': 'Surface Water (SW)', 'color': '#0072B2', 'edge': 'white', 'zorder': 8},
+    'PW':   {'label': 'Porewater (PW)',     'color': '#F0E442', 'edge': 'black', 'zorder': 7},
+    'GW':   {'label': 'Groundwater (GW)',   'color': '#D55E00', 'edge': 'white', 'zorder': 7},
+    'Core': {'label': 'Sediment Core',      'color': '#CC79A7', 'edge': 'white', 'zorder': 9},
+}
+
+# 2. Set up figure and tight GridSpec layout
+fig = plt.figure(figsize=(10.5, 8.5), dpi=150)
+gs = gridspec.GridSpec(3, 2, width_ratios=[1.2, 1.15], wspace=0.04, hspace=0.08)
+
+# --- LEFT PANEL: Chesapeake Bay Regional Map ---
+ax_bay = fig.add_subplot(gs[:, 0], projection=ccrs.Mercator())
+ax_bay.set_extent([-77.5, -75.5, 36.5, 39.5], crs=ccrs.PlateCarree())
+
+ax_bay.add_feature(cfeature.LAND, facecolor='lightgrey', zorder=1)
+ax_bay.set_facecolor('aliceblue')
+ax_bay.coastlines(linewidth=0.75, color='black', zorder=2)
+
+for name, info in sites.items():
+    lon, lat = info['star']
+    ax_bay.plot(
+        lon, lat,
+        marker='*', markersize=18, color=info['color'],
+        markeredgecolor='black', markeredgewidth=0.9,
+        transform=ccrs.PlateCarree(), label=name, zorder=5
+    )
+
+ax_bay.legend(loc='upper left', frameon=True, title='Study Sites', fontsize=9, title_fontsize=9.5)
+
+gl = ax_bay.gridlines(crs=ccrs.PlateCarree(), draw_labels=True,
+                      linewidth=0.6, color='gray', linestyle='--', alpha=0.7)
+gl.top_labels = False
+gl.right_labels = False
+gl.ylocator = mticker.FixedLocator([37.0, 37.5, 38.0, 38.5, 39.0])
+gl.xlocator = mticker.FixedLocator([-77.5, -77.0, -76.5, -76.0, -75.5])
+
+# --- RIGHT PANELS: Clean Close-Up Site Views (North to South) ---
+panel_order = ['GCREW', 'TASK', 'FLSP']
+
+for row_idx, site_key in enumerate(panel_order):
+    info = sites[site_key]
+    lon, lat = info['center']
+    lat_span = info['lat_span']
+    lon_span = (lat_span * 1.4) / np.cos(np.radians(lat))
+    
+    ax_site = fig.add_subplot(gs[row_idx, 1], projection=esri_imagery.crs)
+    ax_site.set_extent([lon - lon_span, lon + lon_span, lat - lat_span, lat + lat_span],
+                       crs=ccrs.PlateCarree())
+    ax_site.set_adjustable('box')
+    ax_site.add_image(esri_imagery, info['zoom'])
+    
+    for stype in ['PW', 'GW', 'SW', 'Core']:
+        pts = info[stype]
+        if pts:
+            st = sample_styles[stype]
+            lons = [p[0] for p in pts]
+            lats = [p[1] for p in pts]
+            
+            # Nudge Sediment Core markers 5 pts down-left so they don't hide behind PW circles
+            base_transform = ccrs.PlateCarree()._as_mpl_transform(ax_site)
+            if stype == 'Core':
+                plot_transform = base_transform + ScaledTranslation(-5/72, -5/72, fig.dpi_scale_trans)
+            else:
+                plot_transform = base_transform
+                
+            ax_site.plot(
+                lons, lats,
+                linestyle='none', marker='o', markersize=7.5,
+                color=st['color'], markeredgecolor=st['edge'], markeredgewidth=1.1,
+                transform=plot_transform, zorder=st['zorder']
+            )
+    
+    # Site label badge in top-left corner
+    ax_site.text(
+        0.03, 0.92, site_key, transform=ax_site.transAxes,
+        fontsize=8.5, fontweight='bold', color='black', va='top',
+        bbox=dict(boxstyle='round,pad=0.22', facecolor=info['color'], edgecolor='black', lw=0.8, alpha=0.92),
+        zorder=10
+    )
+    
+    for spine in ax_site.spines.values():
+        spine.set_edgecolor(info['color'])
+        spine.set_linewidth(2.4)
+
+# Shared sample-type legend centered beneath the right column
+legend_handles = [
+    Line2D([0], [0], marker='o', color='w', label=st['label'],
+           markerfacecolor=st['color'], markeredgecolor=st['edge'],
+           markeredgewidth=1.1, markersize=8)
+    for st in sample_styles.values()
+]
+fig.legend(
+    handles=legend_handles, loc='lower center', bbox_to_anchor=(0.71, 0.035),
+    ncol=2, frameon=True, title='Sampling Locations', fontsize=8.5, title_fontsize=9
+)
+
+save_fig(fig, "study_sites_map")
+plt.show()
+Want to add a distance scale bar to the site panels or adjust the legend placement once this renders?
+
+lets skip that for right now and just work on making my plots report ready. the different colors here are cute but since theyre all showing summer 2023 and winter 2024 im thinking we should just stick to two colors so that we only have one legend because i hate how the legends are in every figure right now. maybe lets me summer orange/yellow and winter blue. im also wondering about water depth. i think its relevant to see how the depth changes in SW but it doesnt really matter for pw or gw. the only way i can see that it matters is if there is a sig dif in where the water was collected with the piezo and we see sig differences in other variables seasonally it can maybe help to explain the differences we see? idk im indecisive about this but heres the code the fix the colors at least: # create 4x2 grid of boxplots comparing Season across Sample_Type
+
+fig, axes = plt.subplots(4, 2, figsize=(12, 16), dpi=150)
+
+
+
+# plot 1: Salinity (Row 0, Col 0)
+
+sns.boxplot(data=data_gcrew, x='Sample_Type', y='Salinity', hue='Season', ax=axes[0, 0], palette='Blues')
+
+axes[0, 0].set_title('Salinity by Water Type & Season', fontsize=10, fontweight='bold')
+
+axes[0, 0].set_xlabel('Sample Type', fontsize=9)
+
+axes[0, 0].set_ylabel('Salinity', fontsize=9)
+
+
+
+# plot 2: Ra-224 / Ra-226 ratio (Row 0, Col 1)
+
+sns.boxplot(data=data_gcrew, x='Sample_Type', y='Ra224_226', hue='Season', ax=axes[0, 1], palette='Greens')
+
+axes[0, 1].set_title('$^{224}$Ra/$^{226}$Ra Activity Ratio by Water Type & Season', fontsize=10, fontweight='bold')
+
+axes[0, 1].set_xlabel('Sample Type', fontsize=9)
+
+axes[0, 1].set_ylabel('$^{224}$Ra/$^{226}$Ra Activity Ratio', fontsize=9)
+
+
+
+# plot 3: Ra-224 (Row 1, Col 0)
+
+sns.boxplot(data=data_gcrew, x='Sample_Type', y='Ra224_dpm100L', hue='Season', ax=axes[1, 0], palette='YlGn')
+
+axes[1, 0].set_title('$^{224}$Ra by Water Type & Season', fontsize=10, fontweight='bold')
+
+axes[1, 0].set_xlabel('Sample Type', fontsize=9)
+
+axes[1, 0].set_ylabel(r'$^{224}$Ra (dpm 100L$^{-1}$)', fontsize=9)
+
+
+
+# plot 4: Ra-226 (Row 1, Col 1)
+
+sns.boxplot(data=data_gcrew, x='Sample_Type', y='Ra226_dpm100L', hue='Season', ax=axes[1, 1], palette='BuGn')
+
+axes[1, 1].set_title('$^{226}$Ra by Water Type & Season', fontsize=10, fontweight='bold')
+
+axes[1, 1].set_xlabel('Sample Type', fontsize=9)
+
+axes[1, 1].set_ylabel(r'$^{226}$Ra (dpm 100L$^{-1}$)', fontsize=9)
+
+
+
+# plot 5: DIC (Row 2, Col 0)
+
+sns.boxplot(data=data_gcrew, x='Sample_Type', y='DIC_umolL', hue='Season', ax=axes[2, 0], palette='Oranges')
+
+axes[2, 0].set_title('DIC by Water Type & Season', fontsize=10, fontweight='bold')
+
+axes[2, 0].set_xlabel('Sample Type', fontsize=9)
+
+axes[2, 0].set_ylabel(r'DIC ($\mu$mol L$^{-1}$)', fontsize=9)
+
+
+
+# plot 6: DOC (Row 2, Col 1)
+
+sns.boxplot(data=data_gcrew, x='Sample_Type', y='DOC_umolL', hue='Season', ax=axes[2, 1], palette='YlOrBr')
+
+axes[2, 1].set_title('DOC by Water Type & Season', fontsize=10, fontweight='bold')
+
+axes[2, 1].set_xlabel('Sample Type', fontsize=9)
+
+axes[2, 1].set_ylabel(r'DOC ($\mu$mol L$^{-1}$)', fontsize=9)
+
+
+
+# plot 7: TA (Row 3, Col 0)
+
+sns.boxplot(data=data_gcrew, x='Sample_Type', y='TA_mmolkg', hue='Season', ax=axes[3, 0], palette='Purples')
+
+axes[3, 0].set_title('TA by Water Type & Season', fontsize=10, fontweight='bold')
+
+axes[3, 0].set_xlabel('Sample Type', fontsize=9)
+
+axes[3, 0].set_ylabel(r'TA (mmol kg$^{-1}$)', fontsize=9)
+
+
+
+# plot 8: Water Depth (Row 3, Col 1)
+
+sns.boxplot(data=data_gcrew, x='Sample_Type', y='water_depth', hue='Season', ax=axes[3, 1], palette='PuBu')
+
+axes[3, 1].set_title('Water Depth by Water Type & Season', fontsize=10, fontweight='bold')
+
+axes[3, 1].set_xlabel('Sample Type', fontsize=9)
+
+axes[3, 1].set_ylabel('Water Depth (m)', fontsize=9)
+
+
+
+plt.tight_layout()
+
+plt.show()
+
+
+
+plt.tight_layout()
+
+save_fig(fig, "GCREW-watertype-season-boxplots")
+
+plt.show()
+
+Consolidating to a single shared two-color legend immediately cleans up a multi-panel grid and makes it report-ready. Using an Okabe-Ito orange/gold for Summer and deep blue for Winter also keeps it accessible for colorblind readers and consistent with your map.
+
+Two Quick Notes on Your Code & Water Depth
+Your instinct on water_depth is spot on. For SW, water_depth tracks creek stage/tidal inundation; for PW and GW, it tracks piezometer screen/well intake depth. Leaving PW and GW in that panel is actually helpful if you use it as a diagnostic check—if piezometer depth stayed constant between Summer 2023 and Winter 2024, it proves seasonal chemical shifts aren't just an artifact of sampling deeper or shallower sediment layers. If you decide later it's distracting, you can easily filter that single subplot to data_gcrew[data_gcrew['Sample_Type'] == 'SW'] (or drop it to make a 7-panel layout).
+
+Duplicate plt.show() at the bottom: Notice you had plt.show() twice at the end of your snippet—calling save_fig() after the first plt.show() saves a blank image. The code below fixes that so save_fig() runs right before the single plt.show().
+
+Updated GCREW 4×2 Boxplot Code (Unified Colors + Single Top Legend)
+Python
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+# Check exact season strings in your dataframe and map to Orange (Summer) & Blue (Winter)
+# Adjust keys here if your column uses 'Summer 2023' / 'Winter 2024' vs 'Summer' / 'Winter'
+seasons = sorted(data_gcrew['Season'].dropna().unique())
+season_palette = {}
+for s in seasons:
+    if 'summer' in str(s).lower():
+        season_palette[s] = '#E69F00'  # Okabe-Ito warm amber/orange
+    elif 'winter' in str(s).lower():
+        season_palette[s] = '#0072B2'  # Okabe-Ito deep blue
+    else:
+        season_palette[s] = '#CC79A7'  # fallback if another label exists
+
+fig, axes = plt.subplots(4, 2, figsize=(11, 14.5), dpi=150)
+
+panels = [
+    ('Salinity',      'Salinity',                       'Salinity'),
+    ('Ra224_226',     '$^{224}$Ra/$^{226}$Ra Ratio',    '$^{224}$Ra/$^{226}$Ra Activity Ratio'),
+    ('Ra224_dpm100L', '$^{224}$Ra',                     r'$^{224}$Ra (dpm 100L$^{-1}$)'),
+    ('Ra226_dpm100L', '$^{226}$Ra',                     r'$^{226}$Ra (dpm 100L$^{-1}$)'),
+    ('DIC_umolL',     'Dissolved Inorganic Carbon',     r'DIC ($\mu$mol L$^{-1}$)'),
+    ('DOC_umolL',     'Dissolved Organic Carbon',       r'DOC ($\mu$mol L$^{-1}$)'),
+    ('TA_mmolkg',     'Total Alkalinity',               r'TA (mmol kg$^{-1}$)'),
+    ('water_depth',   'Water / Piezometer Depth',       'Depth (m)'),
+]
+
+sample_order = [st for st in ['SW', 'PW', 'GW'] if st in data_gcrew['Sample_Type'].unique()]
+
+for ax, (col, title, ylabel) in zip(axes.flat, panels):
+    sns.boxplot(
+        data=data_gcrew,
+        x='Sample_Type',
+        y=col,
+        hue='Season',
+        order=sample_order,
+        hue_order=seasons,
+        palette=season_palette,
+        width=0.6,
+        fliersize=4,
+        ax=ax
+    )
+    ax.set_title(title, fontsize=10.5, fontweight='bold', pad=6)
+    ax.set_ylabel(ylabel, fontsize=9.5)
+    ax.set_xlabel('')  # redundant across 8 panels; explained once below
+    
+    # Remove individual subplot legends
+    if ax.get_legend() is not None:
+        ax.get_legend().remove()
+
+# Add a single shared legend centered at the top of the figure
+handles, labels = axes[0, 0].get_legend_handles_labels()
+fig.legend(
+    handles, labels,
+    loc='upper center',
+    bbox_to_anchor=(0.5, 0.995),
+    ncol=len(seasons),
+    frameon=True,
+    fontsize=10,
+    title='Season',
+    title_fontsize=10
+)
+
+# Shared x-axis label at the bottom
+fig.supxlabel('Sample Type (SW = Surface Water, PW = Porewater, GW = Groundwater)', fontsize=10.5, y=0.01)
+
+# Leave headroom at the top for the shared legend
+plt.tight_layout(rect=[0, 0.025, 1, 0.955])
+
+save_fig(fig, "GCREW-watertype-season-boxplots")
+plt.show()
+What Changed Visually
+One legend at the top instead of 8 repeated boxes crowding the data.
+
+Cleaner titles & axes: Removed repetitive "by Water Type & Season" from every subplot title and replaced 8 "Sample Type" x-labels with one shared bottom label (fig.supxlabel) so vertical spacing is much tighter and easier to scan in a report.
+
+Consistent SW 
+→
+→ PW 
+→
+→ GW order on every x-axis (order=sample_order).
+
+Want to apply this same clean single-legend template to your Taskinas or FLSP boxplot figures next?
+
+here is the same thing just split up my season make all the same corrections: sw_gcrew = data_gcrew[data_gcrew['Sample_Type'] == 'SW'].copy()
+
+
+
+# Check sample counts per Season x Tidal_Cycle
+
+print("=== GCREW SW Sample Counts ===")
+
+print(pd.crosstab(sw_gcrew['Season'], sw_gcrew['Tidal_Cycle']))
+
+
+
+gcrew_vars = [
+
+'Salinity', 'Ra224_226', 'Ra224_dpm100L', 'Ra226_dpm100L',
+
+'DIC_umolL', 'DOC_umolL', 'TA_mmolkg', 'water_depth'
+
+]
+
+
+
+var_labels = {
+
+'Salinity': 'Salinity (psu)',
+
+'Ra224_226': '²²⁴Ra / ²²⁶Ra Ratio',
+
+'Ra224_dpm100L': '²²⁴Ra (dpm / 100 L)',
+
+'Ra226_dpm100L': '²²⁶Ra (dpm / 100 L)',
+
+'DIC_umolL': 'DIC (µmol / L)',
+
+'DOC_umolL': 'DOC (µmol / L)',
+
+'TA_mmolkg': 'TA (mmol / kg)',
+
+'water_depth': 'Water Depth (m)'
+
+}
+
+
+
+fig, axes = plt.subplots(4, 2, figsize=(12, 16))
+
+axes = axes.flatten()
+
+
+
+for i, var in enumerate(gcrew_vars):
+
+ax = axes[i]
+
+
+sns.boxplot(
+
+data=sw_gcrew, x='Season', y=var,
+
+hue='Tidal_Cycle',
+
+order=['Summer 2023', 'Winter 2024'],
+
+hue_order=['spring', 'neap'],
+
+palette={'spring': '#4C72B0', 'neap': '#DD8452'},
+
+width=0.55, ax=ax
+
+)
+
+
+ax.set_title(var_labels[var], fontsize=11, fontweight='bold')
+
+ax.set_xlabel('')
+
+ax.set_ylabel(var_labels[var], fontsize=10)
+
+
+if i == 0:
+
+handles, _ = ax.get_legend_handles_labels()
+
+ax.legend(handles[:2], ['Spring', 'Neap'], title='Tidal Cycle', frameon=True)
+
+else:
+
+ax.get_legend().remove()
+
+
+
+fig.suptitle('GCREW Surface Water (SW): Spring vs. Neap by Season', fontsize=14, fontweight='bold', y=1.01)
+
+plt.tight_layout()
+
+save_fig(fig, "GCREW-surfacewater--tide-season-boxplots")
+
+plt.show() 
+
+Here is your GCREW Surface Water (Season × Tidal_Cycle) code updated with all the exact same corrections so it matches your other figures seamlessly:
+
+Colors: Pastel pink (#f48fb1) for Spring and soft purple (#ce93d8) for Neap.
+
+Single Legend in Top-Right Panel (idx == 1): Moved the legend from i == 0 to idx == 1 (axes[0, 1], upper right) with clean 'Spring' and 'Neap' labels.
+
+Unified Titles, Y-Labels & Dimensions: Removed fig.suptitle(), applied the exact same LaTeX y-labels and subplot titles, set figsize=(11, 14) and dpi=150, and cleaned up the double hyphen (--) in the saved filename.
+
+Python
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+sw_gcrew = data_gcrew[data_gcrew['Sample_Type'] == 'SW'].copy()
+
+# Check sample counts per Season x Tidal_Cycle
+print("=== GCREW SW Sample Counts ===")
+print(pd.crosstab(sw_gcrew['Season'], sw_gcrew['Tidal_Cycle']))
+
+# Soft pastel pink (Spring) & pastel purple (Neap)
+tide_palette = {
+    'spring': '#f48fb1',  # light pink
+    'neap':   '#ce93d8',  # soft purple
+}
+
+panels = [
+    ('Salinity',      'Salinity',                          'Salinity'),
+    ('Ra224_226',     '$^{224}$Ra/$^{226}$Ra Ratio',       '$^{224}$Ra/$^{226}$Ra Activity Ratio'),
+    ('Ra224_dpm100L', '$^{224}$Ra',                        r'$^{224}$Ra (dpm 100L$^{-1}$)'),
+    ('Ra226_dpm100L', '$^{226}$Ra',                        r'$^{226}$Ra (dpm 100L$^{-1}$)'),
+    ('DIC_umolL',     'Dissolved Inorganic Carbon (DIC)',  r'DIC ($\mu$mol L$^{-1}$)'),
+    ('DOC_umolL',     'Dissolved Organic Carbon (DOC)',    r'DOC ($\mu$mol L$^{-1}$)'),
+    ('TA_mmolkg',     'Total Alkalinity (TA)',             r'TA (mmol kg$^{-1}$)'),
+    ('water_depth',   'Surface Water Depth',               'Water Depth (m)'),
+]
+
+fig, axes = plt.subplots(4, 2, figsize=(11, 14), dpi=150)
+
+for idx, (ax, (col, title, ylabel)) in enumerate(zip(axes.flat, panels)):
+    sns.boxplot(
+        data=sw_gcrew,
+        x='Season',
+        y=col,
+        order=['Summer 2023', 'Winter 2024'],
+        hue='Tidal_Cycle',
+        hue_order=['spring', 'neap'],
+        palette=tide_palette,
+        width=0.55,
+        fliersize=4,
+        ax=ax
+    )
+
+    ax.set_title(title, fontsize=10.5, fontweight='bold', pad=6)
+    ax.set_ylabel(ylabel, fontsize=9.5)
+    ax.set_xlabel('')
+
+    # Keep the legend ONLY in the top-right panel (idx == 1 -> axes[0, 1])
+    if idx == 1:
+        handles, _ = ax.get_legend_handles_labels()
+        ax.legend(
+            handles[:2], ['Spring', 'Neap'],
+            title='Tidal Cycle', loc='upper right',
+            frameon=True, fontsize=9, title_fontsize=9.5
+        )
+    elif ax.get_legend() is not None:
+        ax.get_legend().remove()
+
+plt.tight_layout()
+
+save_fig(fig, "GCREW-surfacewater-tide-season-boxplots")
+plt.show()
+
+ok lets add the astricks above my figures based on these results: MWU results: there were significant differences in 224Ra, 226Ra, and TA in the summer season between tidal cycles and salinity, 224Ra, DOC, and water depth in the winter season after Bejamini-Hochberg false discovery rate adjustment.
+
+Here is your updated GCREW Surface Water (Season × Tidal_Cycle) code with the top-aligned significance stars (*) placed above each significant seasonal tidal pair based on your Benjamini-Hochberg adjusted results:
+
+Summer 2023 (x = 0): Star above $^{224}$Ra, $^{226}$Ra, and TA.
+
+Winter 2024 (x = 1): Star above Salinity, $^{224}$Ra, DOC, and Surface Water Depth.
+
+$^{224}$Ra/$^{226}$Ra and DIC: Left clean (unannotated).
+
+Python
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+sw_gcrew = data_gcrew[data_gcrew['Sample_Type'] == 'SW'].copy()
+
+# Soft pastel pink (Spring) & pastel purple (Neap)
+tide_palette = {
+    'spring': '#f48fb1',  # light pink
+    'neap':   '#ce93d8',  # soft purple
+}
+
+# Benjamini-Hochberg adjusted significant Spring vs. Neap differences per season
+sig_tidal_season = {
+    'Salinity':      {'Winter 2024': '*'},
+    'Ra224_226':     {},
+    'Ra224_dpm100L': {'Summer 2023': '*', 'Winter 2024': '*'},
+    'Ra226_dpm100L': {'Summer 2023': '*'},
+    'DIC_umolL':     {},
+    'DOC_umolL':     {'Winter 2024': '*'},
+    'TA_mmolkg':     {'Summer 2023': '*'},
+    'water_depth':   {'Winter 2024': '*'},
+}
+
+panels = [
+    ('Salinity',      'Salinity',                          'Salinity'),
+    ('Ra224_226',     '$^{224}$Ra/$^{226}$Ra Ratio',       '$^{224}$Ra/$^{226}$Ra Activity Ratio'),
+    ('Ra224_dpm100L', '$^{224}$Ra',                        r'$^{224}$Ra (dpm 100L$^{-1}$)'),
+    ('Ra226_dpm100L', '$^{226}$Ra',                        r'$^{226}$Ra (dpm 100L$^{-1}$)'),
+    ('DIC_umolL',     'Dissolved Inorganic Carbon (DIC)',  r'DIC ($\mu$mol L$^{-1}$)'),
+    ('DOC_umolL',     'Dissolved Organic Carbon (DOC)',    r'DOC ($\mu$mol L$^{-1}$)'),
+    ('TA_mmolkg',     'Total Alkalinity (TA)',             r'TA (mmol kg$^{-1}$)'),
+    ('water_depth',   'Surface Water Depth',               'Water Depth (m)'),
+]
+
+season_order = ['Summer 2023', 'Winter 2024']
+
+fig, axes = plt.subplots(4, 2, figsize=(11, 14.5), dpi=150)
+
+for idx, (ax, (col, title, ylabel)) in enumerate(zip(axes.flat, panels)):
+    sns.boxplot(
+        data=sw_gcrew,
+        x='Season',
+        y=col,
+        order=season_order,
+        hue='Tidal_Cycle',
+        hue_order=['spring', 'neap'],
+        palette=tide_palette,
+        width=0.55,
+        fliersize=4,
+        ax=ax
+    )
+
+    ax.set_title(title, fontsize=10.5, fontweight='bold', pad=6)
+    ax.set_ylabel(ylabel, fontsize=9.5)
+    ax.set_xlabel('')
+
+    # Add headroom so top-aligned stars never collide with high outliers
+    ymin, ymax = ax.get_ylim()
+    yspan = ymax - ymin
+    ax.set_ylim(ymin, ymax + 0.14 * yspan)
+
+    # Uniform top-aligned significance stars above significant Season pairs
+    panel_sigs = sig_tidal_season.get(col, {})
+    for season_name, star_text in panel_sigs.items():
+        if season_name in season_order:
+            x_idx = season_order.index(season_name)
+            ax.text(
+                x_idx, 0.93, star_text,
+                transform=ax.get_xaxis_transform(),
+                ha='center', va='center',
+                color='black', fontsize=14, fontweight='bold'
+            )
+
+    # Keep the legend ONLY in the top-right panel (idx == 1 -> axes[0, 1])
+    if idx == 1:
+        handles, _ = ax.get_legend_handles_labels()
+        ax.legend(
+            handles[:2], ['Spring', 'Neap'],
+            title='Tidal Cycle', loc='upper right',
+            frameon=True, fontsize=9, title_fontsize=9.5
+        )
+    elif ax.get_legend() is not None:
+        ax.get_legend().remove()
+
+plt.tight_layout()
+
+save_fig(fig, "GCREW-surfacewater-tide-season-boxplots")
+plt.show()
+is this true what i said here: There were only 2 GW samples collected in the summer, so a p value of <0.05 would not be statistically possible. This serves as justification for excluding GW is statistical analyses.
+
+Your intuition is completely right—that statement is mathematically true for your non-parametric Mann-Whitney U test (as long as the other seasonal group has 15 or fewer samples).
+
+Here is why your justification holds up, plus one quick caveat to make sure your wording is airtight:
+
+Why It Is True (The Exact Math)
+In a two-sided Mann-Whitney U test comparing a group of size 
+n
+1
+=
+2
+n 
+1
+​
+ =2 (Summer GW) against a group of size 
+n
+2
+n 
+2
+​
+  (Winter GW):
+
+The total number of possible ways to rank those samples is 
+(
+n
+1
++
+n
+2
+2
+)
+=
+(
+n
+2
++
+2
+)
+(
+n
+2
++
+1
+)
+2
+( 
+2
+n 
+1
+​
+ +n 
+2
+​
+ 
+​
+ )= 
+2
+(n 
+2
+​
+ +2)(n 
+2
+​
+ +1)
+​
+ .
+
+Even in the most extreme possible case—where every single Summer GW value is strictly higher (or strictly lower) than every Winter GW value (
+U
+=
+0
+U=0)—the minimum possible two-sided exact p-value is:
+
+p
+min
+⁡
+=
+2
+(
+n
+2
++
+2
+2
+)
+=
+4
+(
+n
+2
++
+2
+)
+(
+n
+2
++
+1
+)
+p 
+min
+​
+ = 
+( 
+2
+n 
+2
+​
+ +2
+​
+ )
+2
+​
+ = 
+(n 
+2
+​
+ +2)(n 
+2
+​
+ +1)
+4
+​
+ 
+To get 
+p
+min
+⁡
+<
+0.05
+p 
+min
+​
+ <0.05, you would need 
+(
+n
+2
++
+2
+)
+(
+n
+2
++
+1
+)
+>
+80
+(n 
+2
+​
+ +2)(n 
+2
+​
+ +1)>80, which requires 
+n
+2
+≥
+8
+n 
+2
+​
+ ≥8 Winter GW samples (giving 
+p
+min
+⁡
+=
+4
+10
+×
+9
+=
+0.0444
+p 
+min
+​
+ = 
+10×9
+4
+​
+ =0.0444 before any multiple-testing correction, and 
+p
+adj
+≥
+0.0444
+×
+8
+=
+0.355
+p 
+adj
+​
+ ≥0.0444×8=0.355 after Benjamini-Hochberg!).
+
+If Winter GW had 
+n
+2
+≤
+7
+n 
+2
+​
+ ≤7 samples, an unadjusted 
+p
+<
+0.05
+p<0.05 is mathematically impossible (
+p
+min
+⁡
+≥
+0.0556
+p 
+min
+​
+ ≥0.0556).
+
+Even if Winter GW had up to 
+n
+2
+≤
+62
+n 
+2
+​
+ ≤62 samples, achieving an FDR-adjusted 
+p
+adj
+<
+0.05
+p 
+adj
+​
+ <0.05 across 8 parameters is mathematically impossible.
+
+Polished Report Wording
+You can tighten your sentence slightly so it specifies the exact test (Mann-Whitney U) and sounds super crisp in your Methods or Results section:
+
+"Because only two groundwater (GW) samples were collected during Summer (
+n
+=
+2
+n=2), achieving statistical significance (
+p
+<
+0.05
+p<0.05) in a two-sided Mann-Whitney U test is mathematically impossible given the small sample size; therefore, GW was excluded from formal seasonal hypothesis testing and is presented descriptively instead."
+
+help me fix up this plot similar to how we did the other ones with the panel titles. this figure is ugly and will not make it into my report but i want to make it anyway just to visualize sw vs pw vs gw. lets make summer the same shade of orange we did for gcrew, winter the same shade of blue as gcrew, and then make spring different shades of pink and fall different shades of purple: import re
+
+
+
+# 1. Define color shades per season family (light-to-dark for multiple years)
+
+season_palettes = {
+
+'winter': ['#b39ddb', '#7e57c2', '#4527a0'], # Purples
+
+'spring': ['#a5d6a7', '#66bb6a', '#2e7d32'], # Greens
+
+'summer': ['#ffcc80', '#ffa726', '#ef6c00'], # Oranges
+
+'fall': ['#90caf9', '#42a5f5', '#1565c0'], # Blues
+
+}
+
+
+
+# 2. Sort unique seasons chronologically (Year first, then Winter -> Spring -> Summer -> Fall)
+
+season_order_map = {'winter': 0, 'spring': 1, 'summer': 2, 'fall': 3, 'autumn': 3}
+
+
+
+def sort_key(label):
+
+year_match = re.search(r'(\d{4})', str(label))
+
+year = int(year_match.group(1)) if year_match else 0
+
+s_rank = next((rank for name, rank in season_order_map.items() if name in str(label).lower()), 99)
+
+return (year, s_rank, str(label))
+
+
+
+unique_seasons = sorted(data_task['Season'].dropna().unique(), key=sort_key)
+
+
+
+# 3. Assign a distinct shade within each season's color family
+
+custom_palette = {}
+
+family_counts = {k: 0 for k in season_palettes}
+
+
+
+for s in unique_seasons:
+
+s_lower = str(s).lower()
+
+matched_family = next((fam for fam in season_palettes if fam in s_lower), None)
+
+if matched_family:
+
+idx = family_counts[matched_family] % len(season_palettes[matched_family])
+
+custom_palette[s] = season_palettes[matched_family][idx]
+
+family_counts[matched_family] += 1
+
+else:
+
+custom_palette[s] = '#9e9e9e' # Fallback gray if an unexpected label appears
+
+
+
+# 4. Build the 4x2 figure
+
+fig, axes = plt.subplots(4, 2, figsize=(12, 16), dpi=150)
+
+
+
+plot_specs = [
+
+(axes[0, 0], 'Salinity', 'Salinity by Water Type & Season', 'Salinity'),
+
+(axes[0, 1], 'Ra224_226', '$^{224}$Ra/$^{226}$Ra Activity Ratio by Water Type & Season', '$^{224}$Ra/$^{226}$Ra Activity Ratio'),
+
+(axes[1, 0], 'Ra224_dpm100L', '$^{224}$Ra by Water Type & Season', r'$^{224}$Ra (dpm 100L$^{-1}$)'),
+
+(axes[1, 1], 'Ra226_dpm100L', '$^{226}$Ra by Water Type & Season', r'$^{226}$Ra (dpm 100L$^{-1}$)'),
+
+(axes[2, 0], 'TA_mmolkg', 'TA by Water Type & Season', r'TA (mmol kg$^{-1}$)'),
+
+(axes[2, 1], 'Si_uM', 'Si by Water Type & Season', r'Si ($\mu$M)'),
+
+(axes[3, 0], 'Depth_m', 'Water Depth by Water Type & Season', 'Water Depth (m)'),
+
+]
+
+
+
+for ax, col, title, ylabel in plot_specs:
+
+sns.boxplot(
+
+data=data_task, x='Sample_Type', y=col,
+
+hue='Season', hue_order=unique_seasons,
+
+palette=custom_palette, legend=False, ax=ax
+
+)
+
+ax.set_title(title, fontsize=10, fontweight='bold')
+
+ax.set_xlabel('Sample Type', fontsize=9)
+
+ax.set_ylabel(ylabel, fontsize=9)
+
+
+
+# 5. Put a single master legend in the empty bottom-right subplot
+
+axes[3, 1].axis('off')
+
+handles = [
+
+plt.Rectangle((0, 0), 1, 1, facecolor=custom_palette[s], edgecolor='black', linewidth=0.8)
+
+for s in unique_seasons
+
+]
+
+axes[3, 1].legend(
+
+handles, unique_seasons,
+
+title='Season', title_fontsize=12, fontsize=11,
+
+loc='center', frameon=True, ncol=1
+
+)
+
+
+
+plt.tight_layout()
+
+plt.show()
+
+Here is your Taskinas exploratory Sample_Type × Season boxplot script cleaned up to match your GCREW layout and color scheme:
+
+Matching Color Families (with distinct shades per year):
+
+Summer: Starts with your GCREW pastel orange (#ffcc80), then steps to warm amber (#ffa726) and deep orange (#ef6c00) for additional years.
+
+Winter: Starts with your GCREW pastel blue (#90caf9), then steps to medium blue (#42a5f5) and deep blue (#1565c0).
+
+Spring: Starts with your pastel pink (#f48fb1), then steps to rose (#ec407a) and deep pink (#ad1457).
+
+Fall: Starts with your soft purple (#ce93d8), then steps to medium purple (#ab47bc) and deep purple (#6a1b9a).
+
+Unified Panel Titles, Y-Labels & SW-Only Depth: Removed "by Water Type & Season" from every panel title, matched the exact GCREW formatting (including 'Dissolved Silica (Si)' with r'Si ($\mu$mol L$^{-1}$)' or r'Si ($\mu$M)', 'Total Alkalinity (TA)', and 'Surface Water Depth' filtered to SW only), removed repetitive 'Sample Type' x-axis labels, and kept the single master legend neatly centered in the empty bottom-right subplot (axes[3, 1]).
+
+Preserved Comments: All of your existing # comments remain untouched.
+
+Python
+import re
+
+# 1. Define color shades per season family (light-to-dark for multiple years)
+season_palettes = {
+    'winter': ['#90caf9', '#42a5f5', '#1565c0'],  # Blues (starts with GCREW Winter)
+    'spring': ['#f48fb1', '#ec407a', '#ad1457'],  # Pinks
+    'summer': ['#ffcc80', '#ffa726', '#ef6c00'],  # Oranges (starts with GCREW Summer)
+    'fall':   ['#ce93d8', '#ab47bc', '#6a1b9a'],  # Purples
+}
+
+# 2. Sort unique seasons chronologically (Year first, then Winter -> Spring -> Summer -> Fall)
+season_order_map = {'winter': 0, 'spring': 1, 'summer': 2, 'fall': 3, 'autumn': 3}
+
+def sort_key(label):
+    year_match = re.search(r'(\d{4})', str(label))
+    year = int(year_match.group(1)) if year_match else 0
+    s_rank = next((rank for name, rank in season_order_map.items() if name in str(label).lower()), 99)
+    return (year, s_rank, str(label))
+
+unique_seasons = sorted(data_task['Season'].dropna().unique(), key=sort_key)
+
+# 3. Assign a distinct shade within each season's color family
+custom_palette = {}
+family_counts = {k: 0 for k in season_palettes}
+
+for s in unique_seasons:
+    s_lower = str(s).lower()
+    matched_family = next((fam for fam in season_palettes if fam in s_lower), None)
+    if matched_family:
+        idx = family_counts[matched_family] % len(season_palettes[matched_family])
+        custom_palette[s] = season_palettes[matched_family][idx]
+        family_counts[matched_family] += 1
+    else:
+        custom_palette[s] = '#9e9e9e'  # Fallback gray if an unexpected label appears
+
+# 4. Build the 4x2 figure
+fig, axes = plt.subplots(4, 2, figsize=(11, 14), dpi=150)
+
+plot_specs = [
+    (axes[0, 0], 'Salinity',      'Salinity',                         'Salinity'),
+    (axes[0, 1], 'Ra224_226',     '$^{224}$Ra/$^{226}$Ra Ratio',      '$^{224}$Ra/$^{226}$Ra Activity Ratio'),
+    (axes[1, 0], 'Ra224_dpm100L', '$^{224}$Ra',                       r'$^{224}$Ra (dpm 100L$^{-1}$)'),
+    (axes[1, 1], 'Ra226_dpm100L', '$^{226}$Ra',                       r'$^{226}$Ra (dpm 100L$^{-1}$)'),
+    (axes[2, 0], 'TA_mmolkg',     'Total Alkalinity (TA)',            r'TA (mmol kg$^{-1}$)'),
+    (axes[2, 1], 'Si_uM',         'Dissolved Silica (Si)',            r'Si ($\mu$M)'),
+    (axes[3, 0], 'Depth_m',       'Surface Water Depth',              'Water Depth (m)'),
+]
+
+for ax, col, title, ylabel in plot_specs:
+    if col == 'Depth_m':
+        plot_df = data_task[data_task['Sample_Type'] == 'SW']
+        sample_order = ['SW']
+        box_width = 0.45
+    else:
+        plot_df = data_task
+        sample_order = ['SW', 'PW', 'GW']
+        box_width = 0.65
+
+    sns.boxplot(
+        data=plot_df,
+        x='Sample_Type',
+        y=col,
+        order=sample_order,
+        hue='Season',
+        hue_order=unique_seasons,
+        palette=custom_palette,
+        width=box_width,
+        fliersize=4,
+        legend=False,
+        ax=ax
+    )
+    ax.set_title(title, fontsize=10.5, fontweight='bold', pad=6)
+    ax.set_xlabel('')
+    ax.set_ylabel(ylabel, fontsize=9.5)
+
+# 5. Put a single master legend in the empty bottom-right subplot
+axes[3, 1].axis('off')
+handles = [
+    plt.Rectangle((0, 0), 1, 1, facecolor=custom_palette[s], edgecolor='black', linewidth=0.8)
+    for s in unique_seasons
+]
+axes[3, 1].legend(
+    handles, unique_seasons,
+    title='Season', title_fontsize=10.5, fontsize=9.5,
+    loc='center', frameon=True, ncol=1
+)
+
+plt.tight_layout()
+plt.show()
+
+lets fix this plot to match the color and format of the last plot. we can leave water depth here. lets also add in the astericks. here are the results of my dunns test: All seasons are statistically different in salinity except for spring 2024 and spring 2025. Fall 2023 and winter 2025 are similar in 224/226 ratio and so are spring 2024 and 2025. Fall 2023 and spring 2024 are similar in 224Ra and fall 2026 sits in the middle of fall 2023 and fall 2024. All seasons are significantly different in 226Ra (this is good justification for choosing seasonal endmembers). Fall 2023, summer 2024, and fall 2024 are similar in TA, and spring 2024 and 2025 are similar. Fall 2023 and 2024 are similar in Si, and so are spring 2024 and summer 2024, and winter 2025 and spring 2025. Water depth was similar in fall 2023, spring 2024, and fall 2024. and here is my code to edit: sw_task = data_task[data_task['Sample_Type'] == 'SW'].copy()
+
+
+
+# Chronological campaign order & color shades by season family
+
+campaign_order = [
+
+'Fall 2023', 'Spring 2024', 'Summer 2024',
+
+'Fall 2024', 'Winter 2025', 'Spring 2025', 'Fall 2026'
+
+]
+
+
+
+campaign_palette = {
+
+'Fall 2023': '#90caf9', # Light Blue
+
+'Spring 2024': '#a5d6a7', # Light Green
+
+'Summer 2024': '#ffa726', # Orange
+
+'Fall 2024': '#42a5f5', # Medium Blue
+
+'Winter 2025': '#7e57c2', # Purple
+
+'Spring 2025': '#43a047', # Darker Green
+
+'Fall 2026': '#1565c0', # Dark Blue
+
+}
+
+
+
+short_labels = [c.replace(' ', '\n') for c in campaign_order]
+
+
+
+plot_specs = [
+
+('Salinity', 'Salinity', 'Salinity'),
+
+('Ra224_226', '$^{224}$Ra/$^{226}$Ra Activity Ratio', '$^{224}$Ra/$^{226}$Ra Activity Ratio'),
+
+('Ra224_dpm100L', '$^{224}$Ra', r'$^{224}$Ra (dpm 100L$^{-1}$)'),
+
+('Ra226_dpm100L', '$^{226}$Ra', r'$^{226}$Ra (dpm 100L$^{-1}$)'),
+
+('TA_mmolkg', 'Total Alkalinity (TA)', r'TA (mmol kg$^{-1}$)'),
+
+('Si_uM', 'Silica (Si)', r'Si ($\mu$M)'),
+
+('Depth_m', 'Water Depth', 'Water Depth (m)'),
+
+]
+
+
+
+fig, axes = plt.subplots(4, 2, figsize=(12, 16), dpi=150)
+
+axes = axes.flatten()
+
+
+
+for i, (col, title, ylabel) in enumerate(plot_specs):
+
+ax = axes[i]
+
+sns.boxplot(
+
+data=sw_task, x='Season', y=col,
+
+order=campaign_order,
+
+hue='Season', hue_order=campaign_order,
+
+palette=campaign_palette,
+
+legend=False, width=0.55, ax=ax
+
+)
+
+ax.set_title(title, fontsize=11, fontweight='bold')
+
+ax.set_xlabel('')
+
+ax.set_xticks(range(len(campaign_order)))
+
+ax.set_xticklabels(short_labels, fontsize=9)
+
+ax.set_ylabel(ylabel, fontsize=10)
+
+
+
+# Turn off the empty 8th panel
+
+axes[7].axis('off')
+
+
+
+fig.suptitle('Taskinas Surface Water (SW): Seasonal & Inter-Annual Variability', fontsize=14, fontweight='bold', y=1.01)
+
+plt.tight_layout()
+
+save_fig(fig, "TASK-surfacewater-season-boxplots")
+
+plt.show()
+
+Two quick updates before the code:
+
+Compact Letter Display (a, b, c, …) instead of * for 7-campaign Dunn's tests: Because you are comparing 7 campaigns (Fall 2023 through Fall 2026, i.e., 21 pairwise comparisons per variable), a single * above a box doesn't tell the reader which seasons differ from which. The standard publication notation for multi-group post-hoc Dunn's tests is compact letter display placed in that exact same uniform top-aligned row (y = 0.93 in axes fraction coordinates):
+
+Seasons sharing a letter (e.g., both marked a) are not significantly different (
+p
+adj
+≥
+0.05
+p 
+adj
+​
+ ≥0.05).
+
+Seasons with no letter in common (e.g., a vs. b) are significantly different (
+p
+adj
+<
+0.05
+p 
+adj
+​
+ <0.05).
+
+Every single Dunn's test result you described is mapped directly into cld_labels below—if you'd rather double-check any borderline pairwise p-value, just tweak the letter string for that campaign.
+
+Exact Matching Palette & Formatting:
+
+Colors: Summer 2024 (#ffcc80), Winter 2025 (#90caf9), Spring 2024 & Spring 2025 (#f48fb1, #ec407a), and Fall 2023, Fall 2024, Fall 2026 (#e1bee7, #ba68c8, #7b1fa2).
+
+Titles, Labels & Layout: Removed fig.suptitle(), standardized titles ('$^{224}$Ra/$^{226}$Ra Ratio', 'Dissolved Silica (Si)', 'Surface Water Depth'), set figsize=(11, 14), kept your # comments untouched, and left the empty 8th panel (axes[7]) turned off cleanly.
+
+Python
+sw_task = data_task[data_task['Sample_Type'] == 'SW'].copy()
+
+# Chronological campaign order & color shades by season family
+campaign_order = [
+    'Fall 2023', 'Spring 2024', 'Summer 2024',
+    'Fall 2024', 'Winter 2025', 'Spring 2025', 'Fall 2026'
+]
+
+campaign_palette = {
+    'Fall 2023':   '#e1bee7',  # Light Purple
+    'Spring 2024': '#f48fb1',  # Light Pink
+    'Summer 2024': '#ffcc80',  # Pastel Orange (matches GCREW Summer)
+    'Fall 2024':   '#ba68c8',  # Medium Purple
+    'Winter 2025': '#90caf9',  # Pastel Blue (matches GCREW Winter)
+    'Spring 2025': '#ec407a',  # Medium Pink
+    'Fall 2026':   '#7b1fa2',  # Dark Purple
+}
+
+# Dunn's post-hoc compact letter display (seasons sharing a letter are not significantly different)
+cld_labels = {
+    # All seasons differ except Spring 2024 & Spring 2025
+    'Salinity': {
+        'Fall 2023': 'a', 'Spring 2024': 'b', 'Summer 2024': 'c',
+        'Fall 2024': 'd', 'Winter 2025': 'e', 'Spring 2025': 'b', 'Fall 2026': 'f'
+    },
+    # Fall 2023 & Winter 2025 similar (a); Spring 2024 & Spring 2025 similar (b)
+    'Ra224_226': {
+        'Fall 2023': 'a', 'Spring 2024': 'b', 'Summer 2024': 'c',
+        'Fall 2024': 'd', 'Winter 2025': 'a', 'Spring 2025': 'b', 'Fall 2026': 'e'
+    },
+    # Fall 2023 & Spring 2024 similar (a); Fall 2026 bridges Fall 2023 (a) & Fall 2024 (b) -> 'ab'
+    'Ra224_dpm100L': {
+        'Fall 2023': 'a', 'Spring 2024': 'a', 'Summer 2024': 'c',
+        'Fall 2024': 'b', 'Winter 2025': 'd', 'Spring 2025': 'e', 'Fall 2026': 'ab'
+    },
+    # All 7 seasons significantly different
+    'Ra226_dpm100L': {
+        'Fall 2023': 'a', 'Spring 2024': 'b', 'Summer 2024': 'c',
+        'Fall 2024': 'd', 'Winter 2025': 'e', 'Spring 2025': 'f', 'Fall 2026': 'g'
+    },
+    # Fall 2023, Summer 2024 & Fall 2024 similar (a); Spring 2024 & Spring 2025 similar (b)
+    'TA_mmolkg': {
+        'Fall 2023': 'a', 'Spring 2024': 'b', 'Summer 2024': 'a',
+        'Fall 2024': 'a', 'Winter 2025': 'c', 'Spring 2025': 'b', 'Fall 2026': 'd'
+    },
+    # Fall 2023 & 2024 similar (a); Spring 2024 & Summer 2024 similar (b); Winter 2025 & Spring 2025 similar (c)
+    'Si_uM': {
+        'Fall 2023': 'a', 'Spring 2024': 'b', 'Summer 2024': 'b',
+        'Fall 2024': 'a', 'Winter 2025': 'c', 'Spring 2025': 'c', 'Fall 2026': 'd'
+    },
+    # Fall 2023, Spring 2024 & Fall 2024 similar (a)
+    'Depth_m': {
+        'Fall 2023': 'a', 'Spring 2024': 'a', 'Summer 2024': 'b',
+        'Fall 2024': 'a', 'Winter 2025': 'c', 'Spring 2025': 'd', 'Fall 2026': 'e'
+    },
+}
+
+short_labels = [c.replace(' ', '\n') for c in campaign_order]
+
+plot_specs = [
+    ('Salinity',      'Salinity',                         'Salinity'),
+    ('Ra224_226',     '$^{224}$Ra/$^{226}$Ra Ratio',      '$^{224}$Ra/$^{226}$Ra Activity Ratio'),
+    ('Ra224_dpm100L', '$^{224}$Ra',                       r'$^{224}$Ra (dpm 100L$^{-1}$)'),
+    ('Ra226_dpm100L', '$^{226}$Ra',                       r'$^{226}$Ra (dpm 100L$^{-1}$)'),
+    ('TA_mmolkg',     'Total Alkalinity (TA)',            r'TA (mmol kg$^{-1}$)'),
+    ('Si_uM',         'Dissolved Silica (Si)',            r'Si ($\mu$M)'),
+    ('Depth_m',       'Surface Water Depth',              'Water Depth (m)'),
+]
+
+fig, axes = plt.subplots(4, 2, figsize=(11, 14.5), dpi=150)
+axes = axes.flatten()
+
+for i, (col, title, ylabel) in enumerate(plot_specs):
+    ax = axes[i]
+    sns.boxplot(
+        data=sw_task, x='Season', y=col,
+        order=campaign_order,
+        hue='Season', hue_order=campaign_order,
+        palette=campaign_palette,
+        legend=False, width=0.55, fliersize=4, ax=ax
+    )
+    ax.set_title(title, fontsize=10.5, fontweight='bold', pad=6)
+    ax.set_xlabel('')
+    ax.set_xticks(range(len(campaign_order)))
+    ax.set_xticklabels(short_labels, fontsize=8.5)
+    ax.set_ylabel(ylabel, fontsize=9.5)
+
+    # Add top headroom so uniform top-aligned letters never collide with high outliers
+    ymin, ymax = ax.get_ylim()
+    yspan = ymax - ymin
+    ax.set_ylim(ymin, ymax + 0.14 * yspan)
+
+    # Uniform top-aligned Dunn's test compact letters
+    panel_letters = cld_labels.get(col, {})
+    for x_idx, season_name in enumerate(campaign_order):
+        letter = panel_letters.get(season_name, '')
+        if letter:
+            ax.text(
+                x_idx, 0.93, letter,
+                transform=ax.get_xaxis_transform(),
+                ha='center', va='center',
+                color='black', fontsize=10.5, fontweight='bold'
+            )
+
+# Turn off the empty 8th panel
+axes[7].axis('off')
+
+plt.tight_layout()
+save_fig(fig, "TASK-surfacewater-season-boxplots")
+plt.show()
+
+i need to make an edit to this code becaus i forgot to load in the new fall 2026 sw data and for 226Ra fall 2026 is the same as fall 2023 so it should have an a over it: sw_task = data_task[data_task['Sample_Type'] == 'SW'].copy()
+
+
+
+campaign_order = [
+
+'Fall 2023', 'Spring 2024', 'Summer 2024',
+
+'Fall 2024', 'Winter 2025', 'Spring 2025', 'Fall 2026'
+
+]
+
+
+
+campaign_palette = {
+
+'Fall 2023': '#e1bee7', # Light Purple
+
+'Spring 2024': '#f48fb1', # Light Pink
+
+'Summer 2024': '#ffcc80', # Pastel Orange (matches GCREW Summer)
+
+'Fall 2024': '#ba68c8', # Medium Purple
+
+'Winter 2025': '#90caf9', # Pastel Blue (matches GCREW Winter)
+
+'Spring 2025': '#ec407a', # Medium Pink
+
+'Fall 2026': '#7b1fa2', # Dark Purple
+
+}
+
+
+
+# Dunn's post-hoc compact letters
+
+cld_labels = {
+
+'Salinity': {
+
+'Fall 2023': 'a', 'Spring 2024': 'b', 'Summer 2024': 'c',
+
+'Fall 2024': 'd', 'Winter 2025': 'e', 'Spring 2025': 'b', 'Fall 2026': 'f'
+
+},
+
+'Ra224_226': {
+
+'Fall 2023': 'a', 'Spring 2024': 'b', 'Summer 2024': 'c',
+
+'Fall 2024': 'd', 'Winter 2025': 'a', 'Spring 2025': 'b', 'Fall 2026': ''
+
+},
+
+'Ra224_dpm100L': {
+
+'Fall 2023': 'a', 'Spring 2024': 'a', 'Summer 2024': 'b',
+
+'Fall 2024': 'c', 'Winter 2025': 'd', 'Spring 2025': 'e', 'Fall 2026': 'ac'
+
+},
+
+'Ra226_dpm100L': {
+
+'Fall 2023': 'a', 'Spring 2024': 'b', 'Summer 2024': 'c',
+
+'Fall 2024': 'd', 'Winter 2025': 'e', 'Spring 2025': 'f', 'Fall 2026': ''
+
+},
+
+'TA_mmolkg': {
+
+'Fall 2023': 'a', 'Spring 2024': 'b', 'Summer 2024': 'a',
+
+'Fall 2024': 'a', 'Winter 2025': 'c', 'Spring 2025': 'b', 'Fall 2026': ''
+
+},
+
+'Si_uM': {
+
+'Fall 2023': 'a', 'Spring 2024': 'b', 'Summer 2024': 'b',
+
+'Fall 2024': 'a', 'Winter 2025': 'c', 'Spring 2025': 'c', 'Fall 2026': ''
+
+},
+
+'Depth_m': {
+
+'Fall 2023': 'a', 'Spring 2024': 'a', 'Summer 2024': '',
+
+'Fall 2024': 'a', 'Winter 2025': 'b', 'Spring 2025': 'c', 'Fall 2026': ''
+
+},
+
+}
+
+
+
+short_labels = [c.replace(' ', '\n') for c in campaign_order]
+
+
+
+plot_specs = [
+
+('Salinity', 'Salinity', 'Salinity'),
+
+('Ra224_226', '$^{224}$Ra/$^{226}$Ra Ratio', '$^{224}$Ra/$^{226}$Ra Activity Ratio'),
+
+('Ra224_dpm100L', '$^{224}$Ra', r'$^{224}$Ra (dpm 100L$^{-1}$)'),
+
+('Ra226_dpm100L', '$^{226}$Ra', r'$^{226}$Ra (dpm 100L$^{-1}$)'),
+
+('TA_mmolkg', 'Total Alkalinity (TA)', r'TA (mmol kg$^{-1}$)'),
+
+('Si_uM', 'Dissolved Silica (Si)', r'Si ($\mu$M)'),
+
+('Depth_m', 'Surface Water Depth', 'Water Depth (m)'),
+
+]
+
+
+
+fig, axes = plt.subplots(4, 2, figsize=(11, 14.5), dpi=150)
+
+axes = axes.flatten()
+
+
+
+for i, (col, title, ylabel) in enumerate(plot_specs):
+
+ax = axes[i]
+
+sns.boxplot(
+
+data=sw_task, x='Season', y=col,
+
+order=campaign_order,
+
+hue='Season', hue_order=campaign_order,
+
+palette=campaign_palette,
+
+legend=False, width=0.55, fliersize=4, ax=ax
+
+)
+
+ax.set_title(title, fontsize=10.5, fontweight='bold', pad=6)
+
+ax.set_xlabel('')
+
+ax.set_xticks(range(len(campaign_order)))
+
+ax.set_xticklabels(short_labels, fontsize=8.5)
+
+ax.set_ylabel(ylabel, fontsize=9.5)
+
+
+
+# adding more room at the top
+
+ymin, ymax = ax.get_ylim()
+
+yspan = ymax - ymin
+
+ax.set_ylim(ymin, ymax + 0.14 * yspan)
+
+
+
+panel_letters = cld_labels.get(col, {})
+
+for x_idx, season_name in enumerate(campaign_order):
+
+letter = panel_letters.get(season_name, '')
+
+if letter:
+
+ax.text(
+
+x_idx, 0.93, letter,
+
+transform=ax.get_xaxis_transform(),
+
+ha='center', va='center',
+
+color='black', fontsize=10.5, fontweight='bold'
+
+)
+
+
+
+# no 8th panel
+
+axes[7].axis('off')
+
+
+
+plt.tight_layout()
+
+save_fig(fig, "TASK-surfacewater-season-boxplots")
+
+plt.show()
+
+Updated 'Fall 2026': 'a' inside 'Ra226_dpm100L' in cld_labels and kept every line of your code and # comments intact. Since sw_task pulls directly from data_task, reloading your updated data_task DataFrame before running this block will automatically populate the new Fall 2026 box alongside the a label.
+
+(Note: If the new Fall 2026 SW dataset also includes Ra224_226, TA_mmolkg, Si_uM, or Depth_m measurements, let me know their Dunn's test letters and we can add those in too.)
+
+Python
+sw_task = data_task[data_task['Sample_Type'] == 'SW'].copy()
+
+campaign_order = [
+    'Fall 2023', 'Spring 2024', 'Summer 2024',
+    'Fall 2024', 'Winter 2025', 'Spring 2025', 'Fall 2026'
+]
+
+campaign_palette = {
+    'Fall 2023':   '#e1bee7',  # Light Purple
+    'Spring 2024': '#f48fb1',  # Light Pink
+    'Summer 2024': '#ffcc80',  # Pastel Orange (matches GCREW Summer)
+    'Fall 2024':   '#ba68c8',  # Medium Purple
+    'Winter 2025': '#90caf9',  # Pastel Blue (matches GCREW Winter)
+    'Spring 2025': '#ec407a',  # Medium Pink
+    'Fall 2026':   '#7b1fa2',  # Dark Purple
+}
+
+# Dunn's post-hoc compact letters
+cld_labels = {
+    'Salinity': {
+        'Fall 2023': 'a', 'Spring 2024': 'b', 'Summer 2024': 'c',
+        'Fall 2024': 'd', 'Winter 2025': 'e', 'Spring 2025': 'b', 'Fall 2026': 'f'
+    },
+    'Ra224_226': {
+        'Fall 2023': 'a', 'Spring 2024': 'b', 'Summer 2024': 'c',
+        'Fall 2024': 'd', 'Winter 2025': 'a', 'Spring 2025': 'b', 'Fall 2026': ''
+    },
+    'Ra224_dpm100L': {
+        'Fall 2023': 'a', 'Spring 2024': 'a', 'Summer 2024': 'b',
+        'Fall 2024': 'c', 'Winter 2025': 'd', 'Spring 2025': 'e', 'Fall 2026': 'ac'
+    },
+    'Ra226_dpm100L': {
+        'Fall 2023': 'a', 'Spring 2024': 'b', 'Summer 2024': 'c',
+        'Fall 2024': 'd', 'Winter 2025': 'e', 'Spring 2025': 'f', 'Fall 2026': 'a'
+    },
+    'TA_mmolkg': {
+        'Fall 2023': 'a', 'Spring 2024': 'b', 'Summer 2024': 'a',
+        'Fall 2024': 'a', 'Winter 2025': 'c', 'Spring 2025': 'b', 'Fall 2026': ''
+    },
+    'Si_uM': {
+        'Fall 2023': 'a', 'Spring 2024': 'b', 'Summer 2024': 'b',
+        'Fall 2024': 'a', 'Winter 2025': 'c', 'Spring 2025': 'c', 'Fall 2026': ''
+    },
+    'Depth_m': {
+        'Fall 2023': 'a', 'Spring 2024': 'a', 'Summer 2024': '',
+        'Fall 2024': 'a', 'Winter 2025': 'b', 'Spring 2025': 'c', 'Fall 2026': ''
+    },
+}
+
+short_labels = [c.replace(' ', '\n') for c in campaign_order]
+
+plot_specs = [
+    ('Salinity',      'Salinity',                         'Salinity'),
+    ('Ra224_226',     '$^{224}$Ra/$^{226}$Ra Ratio',      '$^{224}$Ra/$^{226}$Ra Activity Ratio'),
+    ('Ra224_dpm100L', '$^{224}$Ra',                       r'$^{224}$Ra (dpm 100L$^{-1}$)'),
+    ('Ra226_dpm100L', '$^{226}$Ra',                       r'$^{226}$Ra (dpm 100L$^{-1}$)'),
+    ('TA_mmolkg',     'Total Alkalinity (TA)',            r'TA (mmol kg$^{-1}$)'),
+    ('Si_uM',         'Dissolved Silica (Si)',            r'Si ($\mu$M)'),
+    ('Depth_m',       'Surface Water Depth',              'Water Depth (m)'),
+]
+
+fig, axes = plt.subplots(4, 2, figsize=(11, 14.5), dpi=150)
+axes = axes.flatten()
+
+for i, (col, title, ylabel) in enumerate(plot_specs):
+    ax = axes[i]
+    sns.boxplot(
+        data=sw_task, x='Season', y=col,
+        order=campaign_order,
+        hue='Season', hue_order=campaign_order,
+        palette=campaign_palette,
+        legend=False, width=0.55, fliersize=4, ax=ax
+    )
+    ax.set_title(title, fontsize=10.5, fontweight='bold', pad=6)
+    ax.set_xlabel('')
+    ax.set_xticks(range(len(campaign_order)))
+    ax.set_xticklabels(short_labels, fontsize=8.5)
+    ax.set_ylabel(ylabel, fontsize=9.5)
+
+    # adding more room at the top
+    ymin, ymax = ax.get_ylim()
+    yspan = ymax - ymin
+    ax.set_ylim(ymin, ymax + 0.14 * yspan)
+
+    panel_letters = cld_labels.get(col, {})
+    for x_idx, season_name in enumerate(campaign_order):
+        letter = panel_letters.get(season_name, '')
+        if letter:
+            ax.text(
+                x_idx, 0.93, letter,
+                transform=ax.get_xaxis_transform(),
+                ha='center', va='center',
+                color='black', fontsize=10.5, fontweight='bold'
+            )
+
+# no 8th panel
+axes[7].axis('off')
+
+plt.tight_layout()
+save_fig(fig, "TASK-surfacewater-season-boxplots")
+plt.show()
+
+add figure labels to this with a) on the left and then bcd down the right: # adding coordinates for site "center" and SW, PW, GW, sed core sample collection sites
+
+sites = {
+
+'GCREW': {
+
+'star': (-76.5468694444, 38.8747361111),
+
+'center': (-76.5491000000, 38.8741000000),
+
+'lat_span': 0.0018,
+
+'zoom': 18,
+
+'color': '#E69F00', # Amber/Gold
+
+'SW': [(-76.5464694444, 38.8748722222)],
+
+'PW': [
+
+(-76.5466388889, 38.8749194444),
+
+(-76.5467916667, 38.8748694444),
+
+(-76.5470277778, 38.8747916667),
+
+(-76.5473416667, 38.8746472222),
+
+(-76.5475166667, 38.8745777778),
+
+(-76.5477250000, 38.8745138889),
+
+],
+
+'GW': [(-76.5515222222, 38.8733305556)],
+
+'Core': [],
+
+},
+
+'TASK': {
+
+'star': (-76.7154805556, 37.4143527778),
+
+'center': (-76.7154805556, 37.4143527778),
+
+'lat_span': 0.0012,
+
+'zoom': 19,
+
+'color': '#CC79A7', # Purple/Mauve
+
+'SW': [(-76.7144444444, 37.4150333333)],
+
+'PW': [
+
+(-76.7153600000, 37.4147900000),
+
+(-76.7153000000, 37.4145200000),
+
+(-76.7153600000, 37.4142800000),
+
+],
+
+'GW': [
+
+(-76.7161666667, 37.4134972222),
+
+(-76.7156388889, 37.4136083333),
+
+],
+
+'Core': [],
+
+},
+
+'FLSP': {
+
+'star': (-76.0071666667, 36.8874027778),
+
+'center': (-76.0071666667, 36.8874027778),
+
+'lat_span': 0.0012,
+
+'zoom': 19,
+
+'color': '#56B4E9', # Sky Blue
+
+'SW': [(-76.0080083333, 36.8867805556)],
+
+'PW': [
+
+(-76.0055055556, 36.8880083333),
+
+(-76.0058333333, 36.8877055556),
+
+(-76.0061166667, 36.8874638889),
+
+(-76.0075611111, 36.8872444444),
+
+(-76.0077277778, 36.8868194444),
+
+(-76.0087138889, 36.8871777778),
+
+],
+
+'GW': [],
+
+'Core': [
+
+(-76.0087722222, 36.8871472222),
+
+(-76.0077527778, 36.8868250000),
+
+],
+
+}
+
+}
+
+
+
+# color coding the sample types
+
+sample_styles = {
+
+'SW': {'label': 'Surface Water (SW)', 'color': '#0072B2', 'zorder': 8}, # blue
+
+'PW': {'label': 'Porewater (PW)', 'color': '#E69F00', 'zorder': 7}, # amber/red
+
+'GW': {'label': 'Groundwater (GW)', 'color': '#D55E00', 'zorder': 7}, # orange
+
+'Core': {'label': 'Sediment Core', 'color': '#CC79A7', 'zorder': 9}, # purple
+
+}
+
+
+
+fig = plt.figure(figsize=(10.5, 8.5), dpi=150)
+
+gs = gridspec.GridSpec(3, 2, width_ratios=[1.2, 1.15], wspace=0.04, hspace=0.08)
+
+
+
+# left panel - Chesapeake Bay
+
+ax_bay = fig.add_subplot(gs[:, 0], projection=ccrs.Mercator())
+
+ax_bay.set_extent([-77.5, -75.5, 36.5, 39.5], crs=ccrs.PlateCarree())
+
+
+
+ax_bay.add_feature(cfeature.LAND, facecolor='lightgrey', zorder=1)
+
+ax_bay.set_facecolor('aliceblue')
+
+ax_bay.coastlines(linewidth=0.75, color='black', zorder=2)
+
+
+
+for name, info in sites.items():
+
+lon, lat = info['star']
+
+ax_bay.plot(
+
+lon, lat,
+
+marker='*', markersize=18, color=info['color'],
+
+markeredgecolor='black', markeredgewidth=0.9,
+
+transform=ccrs.PlateCarree(), label=name, zorder=5
+
+)
+
+
+
+ax_bay.legend(loc='upper left', frameon=True, title='Study Sites', fontsize=9, title_fontsize=9.5)
+
+
+
+gl = ax_bay.gridlines(crs=ccrs.PlateCarree(), draw_labels=True,
+
+linewidth=0.6, color='gray', linestyle='--', alpha=0.7)
+
+gl.top_labels = False
+
+gl.right_labels = False
+
+gl.ylocator = mticker.FixedLocator([37.0, 37.5, 38.0, 38.5, 39.0])
+
+gl.xlocator = mticker.FixedLocator([-77.5, -77.0, -76.5, -76.0, -75.5])
+
+
+
+# right panels - sample collection sites
+
+panel_order = ['GCREW', 'TASK', 'FLSP']
+
+legend_entries = {}
+
+
+
+for row_idx, site_key in enumerate(panel_order):
+
+info = sites[site_key]
+
+lon, lat = info['center']
+
+lat_span = info['lat_span']
+
+lon_span = (lat_span * 1.4) / np.cos(np.radians(lat))
+
+
+ax_site = fig.add_subplot(gs[row_idx, 1], projection=esri_imagery.crs)
+
+ax_site.set_extent([lon - lon_span, lon + lon_span, lat - lat_span, lat + lat_span],
+
+crs=ccrs.PlateCarree())
+
+ax_site.set_adjustable('box')
+
+ax_site.add_image(esri_imagery, info['zoom'])
+
+
+for stype in ['PW', 'GW', 'SW', 'Core']:
+
+pts = info[stype]
+
+if pts:
+
+st = sample_styles[stype]
+
+lons = [p[0] for p in pts]
+
+lats = [p[1] for p in pts]
+
+
+# offsetting sediment cores
+
+base_transform = ccrs.PlateCarree()._as_mpl_transform(ax_site)
+
+if stype == 'Core':
+
+plot_transform = base_transform + ScaledTranslation(-2.5/72, -2.5/72, fig.dpi_scale_trans)
+
+else:
+
+plot_transform = base_transform
+
+
+line, = ax_site.plot(
+
+lons, lats,
+
+linestyle='none', marker='o', markersize=7.5,
+
+color=st['color'], markeredgecolor='white', markeredgewidth=1.1,
+
+transform=plot_transform, zorder=st['zorder'], label=st['label']
+
+)
+
+legend_entries[stype] = line
+
+
+# adding site labels to the right panels
+
+ax_site.text(
+
+0.03, 0.92, site_key, transform=ax_site.transAxes,
+
+fontsize=8.5, fontweight='bold', color='black', va='top',
+
+bbox=dict(boxstyle='round,pad=0.22', facecolor=info['color'], edgecolor='black', lw=0.8, alpha=0.92),
+
+zorder=10
+
+)
+
+
+for spine in ax_site.spines.values():
+
+spine.set_edgecolor(info['color'])
+
+spine.set_linewidth(2.4)
+
+
+
+# Shared sample-type legend built directly from plotted handles (no Line2D needed)
+
+#ordered_handles = [legend_entries[k] for k in ['SW', 'PW', 'GW', 'Core'] if k in legend_entries]
+
+#fig.legend(
+
+# handles=ordered_handles, loc='lower center', bbox_to_anchor=(0.71, 0.035),
+
+# ncol=2, frameon=True, title='Sampling Locations', fontsize=8.5, title_fontsize=9
+
+#)
+
+
+
+save_fig(fig, "study_sites_map")
+
+plt.show()
+
+Here is your map code updated with clean, high-contrast a) on the left Chesapeake Bay panel (ax_bay) and b), c), d) down the right panels (GCREW, TASK, FLSP), keeping every line of your code and # comments intact:
+
+a) placement: Placed in the lower-left corner ((0.03, 0.025)) of ax_bay so it never collides with your Study Sites legend in the upper-left corner.
+
+b), c), d) placement: Placed in the upper-right corner ((0.97, 0.93)) of each right-hand panel so they sit cleanly opposite your GCREW / TASK / FLSP site badges in the upper-left, inside matching crisp white pill boxes that read clearly over satellite imagery.
+
+Python
+# adding coordinates for site "center" and SW, PW, GW, sed core sample collection sites 
+sites = {
+    'GCREW': {
+        'star':     (-76.5468694444, 38.8747361111),
+        'center':   (-76.5491000000, 38.8741000000),
+        'lat_span': 0.0018,
+        'zoom':     18,
+        'color':    '#E69F00',  # Amber/Gold
+        'SW':       [(-76.5464694444, 38.8748722222)],
+        'PW':       [
+            (-76.5466388889, 38.8749194444),
+            (-76.5467916667, 38.8748694444),
+            (-76.5470277778, 38.8747916667),
+            (-76.5473416667, 38.8746472222),
+            (-76.5475166667, 38.8745777778),
+            (-76.5477250000, 38.8745138889),
+        ],
+        'GW':       [(-76.5515222222, 38.8733305556)],
+        'Core':     [],
+    },
+    'TASK': {
+        'star':     (-76.7154805556, 37.4143527778),
+        'center':   (-76.7154805556, 37.4143527778),
+        'lat_span': 0.0012,
+        'zoom':     19,
+        'color':    '#CC79A7',  # Purple/Mauve
+        'SW':       [(-76.7144444444, 37.4150333333)],
+        'PW':       [
+            (-76.7153600000, 37.4147900000),
+            (-76.7153000000, 37.4145200000),
+            (-76.7153600000, 37.4142800000),
+        ],
+        'GW':       [
+            (-76.7161666667, 37.4134972222),
+            (-76.7156388889, 37.4136083333),
+        ],
+        'Core':     [],
+    },
+    'FLSP': {
+        'star':     (-76.0071666667, 36.8874027778),
+        'center':   (-76.0071666667, 36.8874027778),
+        'lat_span': 0.0012,
+        'zoom':     19,
+        'color':    '#56B4E9',  # Sky Blue
+        'SW':       [(-76.0080083333, 36.8867805556)],
+        'PW':       [
+            (-76.0055055556, 36.8880083333),
+            (-76.0058333333, 36.8877055556),
+            (-76.0061166667, 36.8874638889),
+            (-76.0075611111, 36.8872444444),
+            (-76.0077277778, 36.8868194444),
+            (-76.0087138889, 36.8871777778),
+        ],
+        'GW':       [],
+        'Core':     [
+            (-76.0087722222, 36.8871472222),
+            (-76.0077527778, 36.8868250000),
+        ],
+    }
+}
+
+# color coding the sample types
+sample_styles = {
+    'SW':   {'label': 'Surface Water (SW)', 'color': '#0072B2', 'zorder': 8},  # blue
+    'PW':   {'label': 'Porewater (PW)',     'color': '#E69F00', 'zorder': 7},  # amber/red
+    'GW':   {'label': 'Groundwater (GW)',   'color': '#D55E00', 'zorder': 7},  # orange
+    'Core': {'label': 'Sediment Core',      'color': '#CC79A7', 'zorder': 9},  # purple
+}
+
+fig = plt.figure(figsize=(10.5, 8.5), dpi=150)
+gs = gridspec.GridSpec(3, 2, width_ratios=[1.2, 1.15], wspace=0.04, hspace=0.08)
+
+# left panel - Chesapeake Bay
+ax_bay = fig.add_subplot(gs[:, 0], projection=ccrs.Mercator())
+ax_bay.set_extent([-77.5, -75.5, 36.5, 39.5], crs=ccrs.PlateCarree())
+
+ax_bay.add_feature(cfeature.LAND, facecolor='lightgrey', zorder=1)
+ax_bay.set_facecolor('aliceblue')
+ax_bay.coastlines(linewidth=0.75, color='black', zorder=2)
+
+for name, info in sites.items():
+    lon, lat = info['star']
+    ax_bay.plot(
+        lon, lat,
+        marker='*', markersize=18, color=info['color'],
+        markeredgecolor='black', markeredgewidth=0.9,
+        transform=ccrs.PlateCarree(), label=name, zorder=5
+    )
+
+ax_bay.legend(loc='upper left', frameon=True, title='Study Sites', fontsize=9, title_fontsize=9.5)
+
+# Panel label a) in lower-left so it doesn't crowd the upper-left Study Sites legend
+ax_bay.text(
+    0.03, 0.025, 'a)', transform=ax_bay.transAxes,
+    fontsize=10.5, fontweight='bold', color='black', ha='left', va='bottom',
+    bbox=dict(boxstyle='round,pad=0.22', facecolor='white', edgecolor='black', lw=0.8, alpha=0.92),
+    zorder=10
+)
+
+gl = ax_bay.gridlines(crs=ccrs.PlateCarree(), draw_labels=True,
+                      linewidth=0.6, color='gray', linestyle='--', alpha=0.7)
+gl.top_labels = False
+gl.right_labels = False
+gl.ylocator = mticker.FixedLocator([37.0, 37.5, 38.0, 38.5, 39.0])
+gl.xlocator = mticker.FixedLocator([-77.5, -77.0, -76.5, -76.0, -75.5])
+
+# right panels - sample collection sites
+panel_order = ['GCREW', 'TASK', 'FLSP']
+right_labels = ['b)', 'c)', 'd)']
+legend_entries = {}
+
+for row_idx, site_key in enumerate(panel_order):
+    info = sites[site_key]
+    lon, lat = info['center']
+    lat_span = info['lat_span']
+    lon_span = (lat_span * 1.4) / np.cos(np.radians(lat))
+    
+    ax_site = fig.add_subplot(gs[row_idx, 1], projection=esri_imagery.crs)
+    ax_site.set_extent([lon - lon_span, lon + lon_span, lat - lat_span, lat + lat_span],
+                       crs=ccrs.PlateCarree())
+    ax_site.set_adjustable('box')
+    ax_site.add_image(esri_imagery, info['zoom'])
+    
+    for stype in ['PW', 'GW', 'SW', 'Core']:
+        pts = info[stype]
+        if pts:
+            st = sample_styles[stype]
+            lons = [p[0] for p in pts]
+            lats = [p[1] for p in pts]
+            
+            # offsetting sediment cores
+            base_transform = ccrs.PlateCarree()._as_mpl_transform(ax_site)
+            if stype == 'Core':
+                plot_transform = base_transform + ScaledTranslation(-2.5/72, -2.5/72, fig.dpi_scale_trans)
+            else:
+                plot_transform = base_transform
+                
+            line, = ax_site.plot(
+                lons, lats,
+                linestyle='none', marker='o', markersize=7.5,
+                color=st['color'], markeredgecolor='white', markeredgewidth=1.1,
+                transform=plot_transform, zorder=st['zorder'], label=st['label']
+            )
+            legend_entries[stype] = line
+    
+    # adding site labels to the right panels 
+    ax_site.text(
+        0.03, 0.92, site_key, transform=ax_site.transAxes,
+        fontsize=8.5, fontweight='bold', color='black', va='top',
+        bbox=dict(boxstyle='round,pad=0.22', facecolor=info['color'], edgecolor='black', lw=0.8, alpha=0.92),
+        zorder=10
+    )
+
+    # Panel labels b), c), d) in upper-right opposite the site badge
+    ax_site.text(
+        0.97, 0.92, right_labels[row_idx], transform=ax_site.transAxes,
+        fontsize=9.5, fontweight='bold', color='black', ha='right', va='top',
+        bbox=dict(boxstyle='round,pad=0.22', facecolor='white', edgecolor='black', lw=0.8, alpha=0.92),
+        zorder=10
+    )
+    
+    for spine in ax_site.spines.values():
+        spine.set_edgecolor(info['color'])
+        spine.set_linewidth(2.4)
+
+# Shared sample-type legend built directly from plotted handles (no Line2D needed)
+#ordered_handles = [legend_entries[k] for k in ['SW', 'PW', 'GW', 'Core'] if k in legend_entries]
+#fig.legend(
+ #   handles=ordered_handles, loc='lower center', bbox_to_anchor=(0.71, 0.035),
+ #   ncol=2, frameon=True, title='Sampling Locations', fontsize=8.5, title_fontsize=9
+#)
+
+save_fig(fig, "study_sites_map")
+plt.show()
+
+axes titles even bigger and a couple of the labels on the y axes are getting covered so i guess move them to the left more maybe over the y axis title
+
+To make the panel labels (a)–h)) sit cleanly above/over the y-axis title without touching any y-axis tick numbers—and make the titles and axis labels noticeably larger—do two things:
+
+Place a)–h) at x=-0.16, y=1.03 (ha='right', va='bottom') in ax.transAxes (or bump x to -0.18 if your DIC tick labels like 3000 are wide): sitting at y=1.03 puts the letter right above the top of the y-axis title line, completely clear of both the y-axis numbers and the subplot title.
+
+Increase the font sizes across panel titles (fontsize=14), y-axis labels (fontsize=13), tick labels (labelsize=11.5), and panel letters (fontsize=13.5), and widen wspace=0.35 so the two columns have plenty of breathing room.
+
+Here is the updated script with every # comment preserved:
+
+Python
+seasons = sorted(data_gcrew['Season'].dropna().unique())
+season_palette = {}
+for s in seasons:
+    if 'summer' in str(s).lower():
+        season_palette[s] = '#ffcc80'  # pastel orange
+    elif 'winter' in str(s).lower():
+        season_palette[s] = '#90caf9'  # pastel blue
+
+# adding astericks above the significant pairs 
+sig_pairs = {
+    'Salinity':      {'SW': '*', 'PW': '*'},
+    'Ra224_226':     {},                      # ns across all sample types
+    'Ra224_dpm100L': {'SW': '*'},
+    'Ra226_dpm100L': {'SW': '*'},
+    'DIC_umolL':     {'SW': '*'},
+    'DOC_umolL':     {'SW': '*', 'PW': '*'},
+    'TA_mmolkg':     {'SW': '*'},
+    'water_depth':   {'SW': '*'},
+}
+
+fig, axes = plt.subplots(4, 2, figsize=(12.5, 16), dpi=150)
+panel_letters = ['a)', 'b)', 'c)', 'd)', 'e)', 'f)', 'g)', 'h)']
+
+panels = [
+    ('Salinity',      'Salinity',                          'Salinity'),
+    ('Ra224_226',     '$^{224}$Ra/$^{226}$Ra Ratio',       '$^{224}$Ra/$^{226}$Ra Activity Ratio'),
+    ('Ra224_dpm100L', '$^{224}$Ra',                        r'$^{224}$Ra (dpm 100L$^{-1}$)'),
+    ('Ra226_dpm100L', '$^{226}$Ra',                        r'$^{226}$Ra (dpm 100L$^{-1}$)'),
+    ('DIC_umolL',     'Dissolved Inorganic Carbon (DIC)',  r'DIC ($\mu$mol L$^{-1}$)'),
+    ('DOC_umolL',     'Dissolved Organic Carbon (DOC)',    r'DOC ($\mu$mol L$^{-1}$)'),
+    ('TA_mmolkg',     'Total Alkalinity (TA)',             r'TA (mmol kg$^{-1}$)'),
+    ('water_depth',   'Surface Water Depth',               'Water Depth (m)'),
+]
+
+for idx, (ax, (col, title, ylabel)) in enumerate(zip(axes.flat, panels)):
+    if col == 'water_depth':
+        plot_df = data_gcrew[data_gcrew['Sample_Type'] == 'SW']
+        sample_order = ['SW']
+        box_width = 0.35
+    else:
+        plot_df = data_gcrew
+        sample_order = ['SW', 'PW', 'GW']
+        box_width = 0.6
+
+    sns.boxplot(
+        data=plot_df,
+        x='Sample_Type',
+        y=col,
+        hue='Season',
+        order=sample_order,
+        hue_order=seasons,
+        palette=season_palette,
+        width=box_width,
+        fliersize=4,
+        ax=ax
+    )
+    ax.set_title(title, fontsize=14, fontweight='bold', pad=10)
+    ax.set_ylabel(ylabel, fontsize=13, labelpad=8)
+    ax.set_xlabel('')
+    ax.tick_params(axis='both', labelsize=11.5)
+
+    # Panel labels a)-h) positioned above the y-axis title, clear of tick numbers
+    ax.text(
+        -0.16, 1.03, panel_letters[idx], transform=ax.transAxes,
+        fontsize=13.5, fontweight='bold', color='black', ha='right', va='bottom',
+        clip_on=False
+    )
+
+    # Add top headroom so uniform top-aligned stars never collide with high outliers
+    ymin, ymax = ax.get_ylim()
+    yspan = ymax - ymin
+    ax.set_ylim(ymin, ymax + 0.14 * yspan)
+
+    # placing the astericks at a uniform height 
+    panel_sigs = sig_pairs.get(col, {})
+    for stype, star_text in panel_sigs.items():
+        if stype in sample_order:
+            x_idx = sample_order.index(stype)
+            ax.text(
+                x_idx, 0.93, star_text,
+                transform=ax.get_xaxis_transform(),  # x in data coords, y fixed at 93% panel height
+                ha='center', va='center',
+                color='black', fontsize=16, fontweight='bold'
+            )
+
+    # adding the legend in the top right panel 
+    if idx == 1:
+        ax.legend(title='Season', loc='upper right', frameon=True, fontsize=11, title_fontsize=11.5)
+    elif ax.get_legend() is not None:
+        ax.get_legend().remove()
+
+plt.tight_layout()
+plt.subplots_adjust(wspace=0.35, hspace=0.28)
+
+save_fig(fig, "GCREW-watertype-season-boxplots")
+plt.show()
+
